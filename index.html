@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>LensCheck Pro — Conferência de Gavetas Ópticas</title>
+  <title>Haytek — Conferência de Gavetas Ópticas</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
@@ -35,12 +35,26 @@
   <header class="bg-slate-900 text-white shadow-md sticky top-0 z-30">
     <div class="max-w-5xl mx-auto px-3 py-2.5 flex flex-wrap items-center justify-between gap-2">
       <div class="flex items-center gap-2.5">
-        <div class="w-9 h-9 rounded-lg bg-emerald-500 flex items-center justify-center font-extrabold text-slate-950 text-lg shadow">
-          LC
+        <div class="flex items-center gap-2.5 bg-white/95 px-2.5 py-1.5 rounded-lg shadow-sm border border-slate-700/60">
+          <svg viewBox="0 0 185 44" class="h-7 sm:h-8 w-auto" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Haytek Logo">
+            <defs>
+              <linearGradient id="haytekGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#0284c7" />
+                <stop offset="100%" stop-color="#0f172a" />
+              </linearGradient>
+            </defs>
+            <!-- Optical Lens Icon -->
+            <circle cx="22" cy="22" r="17" fill="none" stroke="url(#haytekGrad)" stroke-width="3.2" />
+            <path d="M11 22 C15 13, 29 13, 33 22 C29 31, 15 31, 11 22 Z" fill="none" stroke="#0284c7" stroke-width="2.4" />
+            <circle cx="22" cy="22" r="4.5" fill="#0284c7" />
+            <!-- HAYTEK Wordmark -->
+            <text x="46" y="29" font-family="Inter, Arial, sans-serif" font-weight="800" font-size="23" letter-spacing="1.5" fill="#0f172a">HAYTEK</text>
+            <rect x="46" y="34" width="128" height="2.5" rx="1.25" fill="#0284c7" />
+          </svg>
         </div>
-        <div>
-          <h1 class="font-bold text-base sm:text-lg leading-tight tracking-tight">LensCheck Pro</h1>
-          <p class="text-[11px] text-slate-400 leading-none" id="dbStatusBadge">Carregando base de SKUs...</p>
+        <div class="border-l border-slate-700 pl-2.5">
+          <h1 class="font-bold text-sm sm:text-base leading-tight tracking-tight text-white">Conferência de Gavetas</h1>
+          <p class="text-[11px] text-slate-400 leading-none mt-0.5" id="dbStatusBadge">Carregando base de SKUs...</p>
         </div>
       </div>
 
