@@ -71,7 +71,7 @@
   <main class="flex-1 max-w-5xl w-full mx-auto px-3 py-3 sm:py-5 space-y-3 sm:space-y-4">
 
     <!-- OPERATOR & LOCATION BAR -->
-    <section class="bg-white rounded-xl shadow-sm border border-slate-200 p-3">
+    <section class="bg-white rounded-xl shadow-sm border border-slate-200 p-3 space-y-2.5">
       <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end">
         <div class="sm:col-span-4">
           <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Operador Responsável</label>
@@ -87,7 +87,8 @@
               <span>📷</span> Ler Etiqueta
             </button>
           </div>
-          <input type="text" id="locationInput" placeholder="Bipe ou digite o endereço (Ex: RUA-A-G04)"
+          <input type="text" id="locationInput" placeholder="Escolha abaixo ou bipe/escreva aqui..."
+            oninput="syncLocationFromText(this.value)"
             onchange="setLocation(this.value)"
             onkeydown="if(event.key==='Enter'){ event.preventDefault(); setLocation(this.value); document.getElementById('scanInput').focus(); }"
             class="w-full px-3 py-2 text-sm font-bold mono bg-amber-50 border-2 border-amber-400 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-500" />
@@ -102,6 +103,42 @@
             class="py-2 px-2.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold rounded-lg transition">
             Zerar
           </button>
+        </div>
+      </div>
+
+      <!-- STRUCTURED LOCATION SELECTORS: PRODUTO + GAVETA/AÉREO + OPÇÃO DE ESCREVER -->
+      <div class="pt-2 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-12 gap-2 items-end">
+        <div class="sm:col-span-5">
+          <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">Produto (Lista da Base)</label>
+          <select id="locProductSelect" onchange="buildLocationFromSelectors()"
+            class="w-full px-2.5 py-2 text-xs sm:text-sm font-semibold bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-500">
+            <option value="">-- Selecione o Produto (opcional) --</option>
+          </select>
+        </div>
+
+        <div class="sm:col-span-3">
+          <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">Tipo de Local</label>
+          <select id="locTypeSelect" onchange="buildLocationFromSelectors()"
+            class="w-full px-2.5 py-2 text-xs sm:text-sm font-semibold bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-500">
+            <option value="">-- Gaveta / Aéreo --</option>
+            <option value="GAVETA">Gaveta</option>
+            <option value="AEREO">Aéreo</option>
+            <option value="CUSTOM">✍️ Escrever livre...</option>
+          </select>
+        </div>
+
+        <div class="sm:col-span-4">
+          <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">Nº Gaveta / Aéreo ou Texto Livre</label>
+          <div class="flex gap-1.5">
+            <input type="text" id="locDetailInput" placeholder="Ex: 01, G04 ou texto livre"
+              oninput="buildLocationFromSelectors()"
+              onkeydown="if(event.key==='Enter'){ event.preventDefault(); buildLocationFromSelectors(true); document.getElementById('scanInput').focus(); }"
+              class="flex-1 px-2.5 py-2 text-xs sm:text-sm font-bold mono bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-500" />
+            <button type="button" onclick="resetLocationSelectors()" title="Limpar seletores"
+              class="px-2.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-bold rounded-lg">
+              Limpar
+            </button>
+          </div>
         </div>
       </div>
     </section>
@@ -348,9 +385,22 @@
           catalogByProd.set(item.prod.toUpperCase(), item);
         }
       }
+      populateProductDropdown(items);
       const badge = document.getElementById('dbStatusBadge');
       badge.textContent = `Base ativa: ${catalogByOpc.size.toLocaleString('pt-BR')} SKUs (Offline OK)`;
       badge.className = 'text-[11px] text-emerald-400 font-semibold leading-none mt-0.5';
+    }
+
+    function populateProductDropdown(items) {
+      const sel = document.getElementById('locProductSelect');
+      if (!sel) return;
+      const currentVal = sel.value;
+      const uniqueProds = Array.from(new Set(items.map(i => (i.desc || '').trim()).filter(Boolean))).sort((a, b) => a.localeCompare(b, 'pt-BR'));
+      sel.innerHTML = '<option value="">-- Selecione o Produto (opcional) --</option>' +
+        uniqueProds.map(p => `<option value="${p.replace(/"/g, '&quot;')}">${p}</option>`).join('');
+      if (currentVal && uniqueProds.includes(currentVal)) {
+        sel.value = currentVal;
+      }
     }
 
     async function initApp() {
@@ -439,15 +489,80 @@
       }
     }
 
-    function nextLocation() {
-      const locInput = document.getElementById('locationInput');
-      locInput.value = '';
+    function buildLocationFromSelectors(playAudio = false) {
+      const prod = document.getElementById('locProductSelect').value.trim();
+      const tipo = document.getElementById('locTypeSelect').value.trim();
+      const detalhe = document.getElementById('locDetailInput').value.trim();
+
+      if (tipo === 'CUSTOM') {
+        const parts = [];
+        if (prod) parts.push(prod);
+        if (detalhe) parts.push(detalhe);
+        const combined = parts.join(' - ').toUpperCase();
+        document.getElementById('locationInput').value = combined;
+        if (combined) setLocationQuiet(combined, playAudio);
+        return;
+      }
+
+      const parts = [];
+      if (prod) parts.push(prod);
+      if (tipo && detalhe) {
+        parts.push(`${tipo} ${detalhe}`);
+      } else if (tipo) {
+        parts.push(tipo);
+      } else if (detalhe) {
+        parts.push(detalhe);
+      }
+
+      const combined = parts.join(' - ').toUpperCase();
+      document.getElementById('locationInput').value = combined;
+      if (combined) {
+        setLocationQuiet(combined, playAudio);
+      } else {
+        saveSessionMeta();
+        renderInventoryTable();
+        updateKPIs();
+      }
+    }
+
+    function setLocationQuiet(clean, playAudio = false) {
       saveSessionMeta();
       renderInventoryTable();
       updateKPIs();
+      if (playAudio) playTone('ok');
+      const banner = document.getElementById('feedbackBanner');
+      banner.className = 'mt-3 rounded-xl p-3.5 text-center border-2 border-sky-400 bg-sky-50 text-sky-900';
+      banner.innerHTML = `<p class="text-sm font-extrabold">📍 ENDEREÇO ATIVO: <span class="mono underline">${clean}</span> — Bipe as lentes deste local</p>`;
+    }
+
+    function syncLocationFromText(val) {
+      const clean = String(val || '').trim().toUpperCase();
+      saveSessionMeta();
+      renderInventoryTable();
+      updateKPIs();
+      if (clean) {
+        const banner = document.getElementById('feedbackBanner');
+        banner.className = 'mt-3 rounded-xl p-3.5 text-center border-2 border-sky-400 bg-sky-50 text-sky-900';
+        banner.innerHTML = `<p class="text-sm font-extrabold">📍 ENDEREÇO ATIVO: <span class="mono underline">${clean}</span> — Bipe as lentes deste local</p>`;
+      }
+    }
+
+    function resetLocationSelectors() {
+      document.getElementById('locProductSelect').value = '';
+      document.getElementById('locTypeSelect').value = '';
+      document.getElementById('locDetailInput').value = '';
+      document.getElementById('locationInput').value = '';
+      saveSessionMeta();
+      renderInventoryTable();
+      updateKPIs();
+    }
+
+    function nextLocation() {
+      resetLocationSelectors();
+      const locInput = document.getElementById('locationInput');
       const banner = document.getElementById('feedbackBanner');
       banner.className = 'mt-3 rounded-xl p-3.5 text-center border-2 border-dashed border-slate-300 bg-slate-50';
-      banner.innerHTML = `<p class="text-sm font-bold text-slate-500">⏳ Bipe ou digite o próximo endereço/gaveta acima</p>`;
+      banner.innerHTML = `<p class="text-sm font-bold text-slate-500">⏳ Escolha ou bipe o próximo endereço/gaveta acima</p>`;
       locInput.focus();
     }
 
