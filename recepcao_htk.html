@@ -657,6 +657,291 @@
     @keyframes spin {
       to { transform: rotate(360deg); }
     }
+
+    /* Label Print Modal & Controls */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.55);
+      backdrop-filter: blur(2px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 150;
+      padding: 16px;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal-card {
+      background: #FFFFFF;
+      border-radius: 14px;
+      max-width: 640px;
+      width: 100%;
+      box-shadow: 0 20px 45px rgba(15, 23, 42, 0.25);
+      border: 1px solid var(--border);
+      overflow: hidden;
+      animation: modalIn 0.16s ease-out;
+    }
+
+    @keyframes modalIn {
+      from { opacity: 0; transform: translateY(10px) scale(0.98); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    .modal-header {
+      padding: 16px 22px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: #F8FAFC;
+    }
+
+    .modal-header h3 {
+      font-size: 1rem;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+
+    .modal-body {
+      padding: 20px 22px;
+    }
+
+    .label-options-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+
+    .opt-group label {
+      display: block;
+      font-size: 0.75rem;
+      font-weight: 700;
+      color: var(--text-secondary);
+      margin-bottom: 5px;
+    }
+
+    .opt-input, .opt-select {
+      width: 100%;
+      padding: 8px 10px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 0.84rem;
+      color: var(--text-main);
+      background: #FFFFFF;
+    }
+
+    .opt-checks {
+      display: flex;
+      gap: 16px;
+      flex-wrap: wrap;
+      margin-bottom: 16px;
+      font-size: 0.82rem;
+      color: var(--text-main);
+    }
+
+    .opt-checks label {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+      font-weight: 500;
+    }
+
+    .preview-stage {
+      background: #E2E8F0;
+      padding: 20px;
+      border-radius: 10px;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      overflow: auto;
+    }
+
+    /* Printable Shipping Label */
+    .shipping-label {
+      background: #FFFFFF;
+      color: #000000;
+      border: 1.5px solid #0F172A;
+      border-radius: 6px;
+      padding: 14px 16px;
+      font-family: Arial, Helvetica, sans-serif;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.08);
+    }
+
+    .shipping-label.size-100x100 {
+      width: 100mm;
+      height: 98mm;
+      padding: 16px 18px;
+    }
+
+    .shipping-label.size-100x70 {
+      width: 100mm;
+      height: 68mm;
+    }
+
+    .shipping-label.size-100x50 {
+      width: 100mm;
+      height: 48mm;
+      padding: 10px 13px;
+    }
+
+    .shipping-label.size-a4 {
+      width: 145mm;
+      min-height: 95mm;
+      padding: 18px 22px;
+    }
+
+    .lbl-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1.5px solid #000000;
+      padding-bottom: 6px;
+      margin-bottom: 8px;
+      gap: 10px;
+    }
+
+    .lbl-top img {
+      height: 22px;
+      width: auto;
+    }
+
+    .lbl-code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-weight: 800;
+      font-size: 0.85rem;
+      border: 1px solid #000;
+      padding: 2px 7px;
+      border-radius: 4px;
+    }
+
+    .lbl-tag {
+      font-size: 0.65rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: #334155;
+      margin-bottom: 2px;
+    }
+
+    .lbl-client-name {
+      font-size: 1.05rem;
+      font-weight: 800;
+      line-height: 1.2;
+      margin-bottom: 4px;
+      text-transform: uppercase;
+    }
+
+    .size-100x50 .lbl-client-name {
+      font-size: 0.92rem;
+    }
+
+    .size-a4 .lbl-client-name {
+      font-size: 1.25rem;
+    }
+
+    .lbl-cnpj {
+      font-size: 0.78rem;
+      font-weight: 600;
+      margin-bottom: 6px;
+    }
+
+    .lbl-address {
+      font-size: 0.86rem;
+      line-height: 1.35;
+      color: #000000;
+    }
+
+    .size-100x50 .lbl-address {
+      font-size: 0.76rem;
+      line-height: 1.25;
+    }
+
+    .size-100x100 .lbl-client-name {
+      font-size: 1.18rem;
+    }
+
+    .size-100x100 .lbl-address {
+      font-size: 0.96rem;
+      line-height: 1.42;
+    }
+
+    .size-a4 .lbl-address {
+      font-size: 1.02rem;
+      line-height: 1.45;
+    }
+
+    .lbl-footer {
+      margin-top: 8px;
+      padding-top: 6px;
+      border-top: 1px dashed #64748B;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.74rem;
+      font-weight: 700;
+    }
+
+    .lbl-cep-box {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.9rem;
+      font-weight: 800;
+    }
+
+    .modal-footer {
+      padding: 14px 22px;
+      border-top: 1px solid var(--border);
+      background: #F8FAFC;
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+    }
+
+    #printSheet {
+      display: none;
+    }
+
+    @media print {
+      html, body {
+        margin: 0 !important;
+        padding: 0 !important;
+        background: #FFFFFF !important;
+        height: auto !important;
+        min-height: 0 !important;
+        overflow: visible !important;
+      }
+      body > *:not(#printSheet) {
+        display: none !important;
+      }
+      #printSheet {
+        display: block !important;
+        margin: 0 !important;
+        padding: 0 !important;
+      }
+      .print-page-item {
+        page-break-after: always;
+        break-after: page;
+        page-break-inside: avoid;
+        break-inside: avoid;
+      }
+      .print-page-item:last-child {
+        page-break-after: auto;
+        break-after: auto;
+      }
+      .shipping-label {
+        box-shadow: none !important;
+        border: 1.5px solid #000000 !important;
+        margin: 0 !important;
+      }
+    }
   </style>
 </head>
 <body>
@@ -758,7 +1043,57 @@
     </section>
   </main>
 
+  <!-- Modal de Impressão de Etiqueta -->
+  <div class="modal-backdrop" id="labelModal">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3>Imprimir Etiqueta de Endereço</h3>
+        <button class="btn" id="closeLabelModalBtn" style="padding: 4px 10px;">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="label-options-grid">
+          <div class="opt-group">
+            <label for="lblSizeSelect">Tamanho da Etiqueta</label>
+            <select id="lblSizeSelect" class="opt-select">
+              <option value="size-100x100" selected>100 x 100 mm (Térmica Padrão)</option>
+              <option value="size-100x70">100 x 70 mm (Térmica Média)</option>
+              <option value="size-100x50">100 x 50 mm (Compacta)</option>
+              <option value="size-a4">Grande (Folha A4 / Caixa)</option>
+            </select>
+          </div>
+          <div class="opt-group">
+            <label for="lblCopiesInput">Quantidade de Cópias</label>
+            <input type="number" id="lblCopiesInput" class="opt-input" min="1" max="50" value="1" />
+          </div>
+          <div class="opt-group">
+            <label for="lblAttnInput">Aos Cuidados (A/C) / Obs.</label>
+            <input type="text" id="lblAttnInput" class="opt-input" placeholder="Ex: Setor Compras / Recepção" />
+          </div>
+        </div>
+
+        <div class="opt-checks">
+          <label><input type="checkbox" id="chkShowLogo" checked /> Incluir Logo Haytek</label>
+          <label><input type="checkbox" id="chkShowCnpj" checked /> Incluir CNPJ</label>
+          <label><input type="checkbox" id="chkShowSeller" /> Incluir Vendedor</label>
+        </div>
+
+        <div class="preview-stage">
+          <div id="printArea"></div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn" id="cancelLabelModalBtn">Cancelar</button>
+        <button class="btn btn-primary" id="confirmPrintBtn">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+          Imprimir Etiqueta
+        </button>
+      </div>
+    </div>
+  </div>
+
   <div class="toast" id="toast">Copiado!</div>
+  <div id="printSheet"></div>
+  <style id="dynamicPageStyle"></style>
 
   <script>
     // Base de dados compactada (Gzip + Base64) gerada a partir de Endereços_de_Entrega_Tabela.csv
@@ -1077,7 +1412,11 @@
           <div style="display:flex; gap:8px; flex-wrap:wrap;">
             <button class="btn" onclick="copyText('${escapeHTML(c.code)}', 'Código')">Copiar Código</button>
             <button class="btn" onclick="copyText('${escapeHTML(c.cnpjFormatted)}', 'CNPJ')">Copiar CNPJ</button>
-            <button class="btn btn-primary" id="copySummaryBtn">Copiar Resumo</button>
+            <button class="btn" id="copySummaryBtn">Copiar Resumo</button>
+            <button class="btn btn-primary" id="openLabelModalBtn">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+              Imprimir Etiqueta
+            </button>
           </div>
         </div>
 
@@ -1174,6 +1513,74 @@
       noteEl.addEventListener('input', () => {
         localStorage.setItem(`haytek_note_${c.code}`, noteEl.value);
       });
+
+      document.getElementById('openLabelModalBtn').onclick = () => openLabelModal(c);
+    }
+
+    let currentLabelClient = null;
+
+    function renderLabelPreview() {
+      if (!currentLabelClient) return;
+      const c = currentLabelClient;
+      const sizeClass = document.getElementById('lblSizeSelect').value;
+      const copies = Math.min(50, Math.max(1, parseInt(document.getElementById('lblCopiesInput').value || '1', 10)));
+      const attn = document.getElementById('lblAttnInput').value.trim();
+      const showLogo = document.getElementById('chkShowLogo').checked;
+      const showCnpj = document.getElementById('chkShowCnpj').checked;
+      const showSeller = document.getElementById('chkShowSeller').checked;
+      const logoSrc = document.querySelector('.brand-logo').src;
+
+      const streetLine = [c.street, c.num ? `nº ${c.num}` : ''].filter(Boolean).join(', ');
+      const compDistrict = [c.comp, c.district].filter(Boolean).join(' — ');
+      const cityUf = [c.city, c.uf].filter(Boolean).join(' / ');
+
+      const singleLabelHTML = `
+        <div class="shipping-label ${sizeClass}">
+          <div>
+            <div class="lbl-top">
+              ${showLogo ? `<img src="${logoSrc}" alt="Haytek" />` : `<span style="font-weight:800; font-size:0.85rem;">DESTINATÁRIO</span>`}
+              <span class="lbl-code">CÓD: ${escapeHTML(c.code || '—')}</span>
+            </div>
+            <div class="lbl-tag">Destinatário</div>
+            <div class="lbl-client-name">${escapeHTML(c.name || 'Cliente não informado')}</div>
+            ${showCnpj ? `<div class="lbl-cnpj">CNPJ: ${escapeHTML(c.cnpjFormatted)}</div>` : ''}
+            <div class="lbl-address">
+              ${streetLine ? `<div>${escapeHTML(streetLine)}</div>` : '<div><em>Endereço não cadastrado</em></div>'}
+              ${compDistrict ? `<div>${escapeHTML(compDistrict)}</div>` : ''}
+              ${cityUf ? `<div style="font-weight:700; margin-top:2px;">${escapeHTML(cityUf)}</div>` : ''}
+              ${attn ? `<div style="margin-top:4px; font-weight:700;">A/C: ${escapeHTML(attn)}</div>` : ''}
+            </div>
+          </div>
+          <div class="lbl-footer">
+            <span class="lbl-cep-box">${c.cep ? `CEP: ${escapeHTML(c.cep)}` : 'CEP: —'}</span>
+            ${showSeller && (c.seller || c.manager) ? `<span>Vend.: ${escapeHTML(c.seller || c.manager)}</span>` : '<span>Haytek</span>'}
+          </div>
+        </div>
+      `;
+
+      document.getElementById('printArea').innerHTML = singleLabelHTML;
+      document.getElementById('printSheet').innerHTML = Array(copies)
+        .fill(`<div class="print-page-item">${singleLabelHTML}</div>`)
+        .join('');
+
+      const pageRules = {
+        'size-100x100': '@page { size: 100mm 100mm; margin: 0; }',
+        'size-100x70': '@page { size: 100mm 70mm; margin: 0; }',
+        'size-100x50': '@page { size: 100mm 50mm; margin: 0; }',
+        'size-a4': '@page { size: A4 portrait; margin: 10mm; }'
+      };
+      document.getElementById('dynamicPageStyle').textContent = pageRules[sizeClass] || '';
+    }
+
+    function openLabelModal(client) {
+      currentLabelClient = client;
+      document.getElementById('lblCopiesInput').value = 1;
+      renderLabelPreview();
+      document.getElementById('labelModal').classList.add('open');
+    }
+
+    function closeLabelModal() {
+      document.getElementById('labelModal').classList.remove('open');
     }
 
     // Parser simples e robusto para CSV atualizado pela recepção
@@ -1325,6 +1732,21 @@
         showToast('Base original restaurada!');
       });
 
+      // Eventos do modal de etiqueta
+      document.getElementById('closeLabelModalBtn').addEventListener('click', closeLabelModal);
+      document.getElementById('cancelLabelModalBtn').addEventListener('click', closeLabelModal);
+      document.getElementById('labelModal').addEventListener('click', (e) => {
+        if (e.target.id === 'labelModal') closeLabelModal();
+      });
+      ['lblSizeSelect', 'lblCopiesInput', 'lblAttnInput', 'chkShowLogo', 'chkShowCnpj', 'chkShowSeller'].forEach(id => {
+        document.getElementById(id).addEventListener('input', renderLabelPreview);
+        document.getElementById(id).addEventListener('change', renderLabelPreview);
+      });
+      document.getElementById('confirmPrintBtn').addEventListener('click', () => {
+        renderLabelPreview();
+        window.print();
+      });
+
       // Atalhos de teclado
       document.addEventListener('keydown', (e) => {
         if (e.key === '/' && document.activeElement !== searchInput && document.activeElement.tagName !== 'TEXTAREA') {
@@ -1332,6 +1754,10 @@
           searchInput.focus();
           searchInput.select();
         } else if (e.key === 'Escape') {
+          if (document.getElementById('labelModal').classList.contains('open')) {
+            closeLabelModal();
+            return;
+          }
           searchInput.value = '';
           applyFilter();
           searchInput.focus();
