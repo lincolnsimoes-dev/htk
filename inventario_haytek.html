@@ -73,11 +73,11 @@
     <!-- OPERATOR & LOCATION BAR -->
     <section class="bg-white rounded-xl shadow-sm border border-slate-200 p-3 space-y-2.5">
       <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end">
-        <div class="sm:col-span-4">
+        <div class="sm:col-span-3">
           <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Operador Responsável</label>
           <input type="text" id="operatorName" placeholder="Ex: Maria Souza"
             onchange="saveSessionMeta()"
-            class="w-full px-3 py-2 text-sm font-medium bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-slate-800" />
+            class="w-full px-3 py-2.5 text-sm font-medium bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-slate-800" />
         </div>
 
         <div class="sm:col-span-5">
@@ -91,16 +91,16 @@
             oninput="syncLocationFromText(this.value)"
             onchange="setLocation(this.value)"
             onkeydown="if(event.key==='Enter'){ event.preventDefault(); setLocation(this.value); document.getElementById('scanInput').focus(); }"
-            class="w-full px-3 py-2 text-sm font-bold mono bg-amber-50 border-2 border-amber-400 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-500" />
+            class="w-full px-3 py-2.5 text-sm font-bold mono bg-amber-50 border-2 border-amber-400 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-500" />
         </div>
 
-        <div class="sm:col-span-3 flex gap-2">
+        <div class="sm:col-span-4 flex gap-2">
           <button onclick="nextLocation()"
-            class="flex-1 py-2 px-3 bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-bold rounded-lg transition">
+            class="flex-1 py-3 px-4 bg-slate-900 hover:bg-slate-800 text-white text-sm sm:text-base font-extrabold rounded-xl shadow-sm transition">
             Próximo Local
           </button>
           <button onclick="clearAllInventory()" title="Zerar todo o inventário"
-            class="py-2 px-2.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold rounded-lg transition">
+            class="py-3 px-4 bg-rose-600 hover:bg-rose-500 text-white text-sm sm:text-base font-extrabold rounded-xl shadow-sm transition">
             Zerar
           </button>
         </div>
@@ -109,7 +109,13 @@
       <!-- STRUCTURED LOCATION SELECTORS: PRODUTO + GAVETA/AÉREO + OPÇÃO DE ESCREVER -->
       <div class="pt-2 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-12 gap-2 items-end">
         <div class="sm:col-span-5">
-          <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">Produto (Lista da Base)</label>
+          <div class="flex items-center justify-between mb-1">
+            <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-500">Produto (Lista da Base)</label>
+            <label class="flex items-center gap-1 text-[11px] font-semibold text-slate-600 cursor-pointer select-none" title="Manter este produto fixo ao clicar em Próximo Local">
+              <input type="checkbox" id="lockLocProduct" onchange="saveSessionMeta()" class="rounded text-amber-600" />
+              Fixar Produto
+            </label>
+          </div>
           <select id="locProductSelect" onchange="buildLocationFromSelectors()"
             class="w-full px-2.5 py-2 text-xs sm:text-sm font-semibold bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-500">
             <option value="">-- Selecione o Produto (opcional) --</option>
@@ -117,7 +123,13 @@
         </div>
 
         <div class="sm:col-span-3">
-          <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">Tipo de Local</label>
+          <div class="flex items-center justify-between mb-1">
+            <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-500">Tipo de Local</label>
+            <label class="flex items-center gap-1 text-[11px] font-semibold text-slate-600 cursor-pointer select-none" title="Manter o tipo de local fixo ao clicar em Próximo Local">
+              <input type="checkbox" id="lockLocType" onchange="saveSessionMeta()" class="rounded text-amber-600" />
+              Fixar Tipo
+            </label>
+          </div>
           <select id="locTypeSelect" onchange="buildLocationFromSelectors()"
             class="w-full px-2.5 py-2 text-xs sm:text-sm font-semibold bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-500">
             <option value="">-- Gaveta / Aéreo --</option>
@@ -449,6 +461,16 @@
         document.getElementById('dbStatusBadge').textContent = 'Erro ao carregar base local';
       }
 
+      const lockProd = localStorage.getItem('htk_inv_lock_prod') === '1';
+      const lockType = localStorage.getItem('htk_inv_lock_type') === '1';
+      document.getElementById('lockLocProduct').checked = lockProd;
+      document.getElementById('lockLocType').checked = lockType;
+
+      const savedProd = localStorage.getItem('htk_inv_sel_prod') || '';
+      const savedType = localStorage.getItem('htk_inv_sel_type') || '';
+      if (savedProd) document.getElementById('locProductSelect').value = savedProd;
+      if (savedType) document.getElementById('locTypeSelect').value = savedType;
+
       renderInventoryTable();
       updateKPIs();
 
@@ -470,6 +492,10 @@
     function saveSessionMeta() {
       localStorage.setItem('htk_inv_operator', document.getElementById('operatorName').value.trim());
       localStorage.setItem('htk_inv_location', document.getElementById('locationInput').value.trim().toUpperCase());
+      localStorage.setItem('htk_inv_lock_prod', document.getElementById('lockLocProduct').checked ? '1' : '0');
+      localStorage.setItem('htk_inv_lock_type', document.getElementById('lockLocType').checked ? '1' : '0');
+      localStorage.setItem('htk_inv_sel_prod', document.getElementById('locProductSelect').value.trim());
+      localStorage.setItem('htk_inv_sel_type', document.getElementById('locTypeSelect').value.trim());
     }
 
     // ==========================================
@@ -548,6 +574,8 @@
     }
 
     function resetLocationSelectors() {
+      document.getElementById('lockLocProduct').checked = false;
+      document.getElementById('lockLocType').checked = false;
       document.getElementById('locProductSelect').value = '';
       document.getElementById('locTypeSelect').value = '';
       document.getElementById('locDetailInput').value = '';
@@ -558,12 +586,33 @@
     }
 
     function nextLocation() {
-      resetLocationSelectors();
-      const locInput = document.getElementById('locationInput');
-      const banner = document.getElementById('feedbackBanner');
-      banner.className = 'mt-3 rounded-xl p-3.5 text-center border-2 border-dashed border-slate-300 bg-slate-50';
-      banner.innerHTML = `<p class="text-sm font-bold text-slate-500">⏳ Escolha ou bipe o próximo endereço/gaveta acima</p>`;
-      locInput.focus();
+      const keepProd = document.getElementById('lockLocProduct').checked;
+      const keepType = document.getElementById('lockLocType').checked;
+
+      if (!keepProd) {
+        document.getElementById('locProductSelect').value = '';
+      }
+      if (!keepType) {
+        document.getElementById('locTypeSelect').value = '';
+      }
+      document.getElementById('locDetailInput').value = '';
+
+      if (keepProd || keepType) {
+        buildLocationFromSelectors(false);
+        const banner = document.getElementById('feedbackBanner');
+        banner.className = 'mt-3 rounded-xl p-3.5 text-center border-2 border-dashed border-amber-400 bg-amber-50';
+        banner.innerHTML = `<p class="text-sm font-bold text-amber-800">⏳ Digite o nº da próxima gaveta/aéreo e pressione Enter</p>`;
+        document.getElementById('locDetailInput').focus();
+      } else {
+        document.getElementById('locationInput').value = '';
+        saveSessionMeta();
+        renderInventoryTable();
+        updateKPIs();
+        const banner = document.getElementById('feedbackBanner');
+        banner.className = 'mt-3 rounded-xl p-3.5 text-center border-2 border-dashed border-slate-300 bg-slate-50';
+        banner.innerHTML = `<p class="text-sm font-bold text-slate-500">⏳ Escolha ou bipe o próximo endereço/gaveta acima</p>`;
+        document.getElementById('locationInput').focus();
+      }
     }
 
     function setMultiplier(qty) {
