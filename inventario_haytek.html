@@ -59,6 +59,11 @@
         </label>
         <input type="file" id="xlsxInput" accept=".xlsx,.xls,.csv" class="hidden" onchange="handleFileUpload(event)" />
 
+        <button onclick="startNewInventory()" title="Zerar todas as contagens e limpar todos os campos para iniciar um novo inventário"
+          class="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-xs font-bold flex items-center gap-1 shadow-sm">
+          <span>🆕</span><span>Novo Inventário</span>
+        </button>
+
         <button onclick="exportCSV()"
           class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-xs font-bold flex items-center gap-1 shadow-sm">
           <span>⬇️</span><span>Exportar CSV</span>
@@ -888,6 +893,38 @@
         renderInventoryTable();
         updateKPIs();
         document.getElementById('scanInput').focus();
+      }
+    }
+
+    function startNewInventory() {
+      if (confirm('INICIAR NOVO INVENTÁRIO:\n\nIsso vai apagar TODAS as contagens registradas e limpar todos os campos (operador, endereço, produto, gaveta, multiplicador e filtros).\n\nCertifique-se de ter exportado o CSV antes! Deseja continuar?')) {
+        inventoryMap.clear();
+        persistInventory();
+
+        document.getElementById('operatorName').value = '';
+        document.getElementById('locationInput').value = '';
+        document.getElementById('locProductSelect').value = '';
+        document.getElementById('locTypeSelect').value = '';
+        document.getElementById('locDetailInput').value = '';
+        document.getElementById('lockLocProduct').checked = false;
+        document.getElementById('lockLocType').checked = false;
+
+        document.getElementById('qtyMultiplier').value = 1;
+        document.getElementById('lockMultiplier').checked = false;
+        syncMultiplierHighlight();
+
+        document.getElementById('scanInput').value = '';
+        document.getElementById('tableFilter').value = '';
+
+        saveSessionMeta();
+        renderInventoryTable();
+        updateKPIs();
+
+        const banner = document.getElementById('feedbackBanner');
+        banner.className = 'mt-3 rounded-xl p-3.5 text-center border-2 border-dashed border-slate-300 bg-slate-50 transition-all';
+        banner.innerHTML = `<p class="text-sm font-bold text-slate-500">🆕 Novo inventário iniciado! Preencha o operador e o endereço acima para começar.</p>`;
+
+        document.getElementById('operatorName').focus();
       }
     }
 
