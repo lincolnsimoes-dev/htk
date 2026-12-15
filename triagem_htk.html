@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Triagem Haytek</title>
-  <!-- Leitor de Código de Barras (Fallback) -->
+  <!-- Leitor de Código de Barras (mesma versão estável que funcionou) -->
   <script src="https://unpkg.com/@zxing/library@0.21.3/umd/index.min.js"></script>
   <!-- Gerador e Leitor de Arquivo ZIP -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
@@ -13,7 +13,7 @@
     body { margin: 0; background: #0f172a; color: #f8fafc; padding: 14px; padding-bottom: 40px; }
     .container { max-width: 520px; margin: 0 auto; }
     
-    /* Cabeçalho branco para preservar 100% da logo original sem alterações */
+    /* Cabeçalho branco para preservar 100% da logo original */
     .header {
       display: flex; justify-content: space-between; align-items: center;
       background: #ffffff; padding: 10px 14px; border-radius: 12px;
@@ -47,7 +47,7 @@
       white-space: nowrap;
     }
 
-    /* Barra compacta do Operador Responsável */
+    /* Barra do Operador */
     .operator-bar {
       display: flex; align-items: center; gap: 8px;
       background: #1e293b; border: 1px solid #334155;
@@ -64,15 +64,13 @@
     .camera-box {
       position: relative; width: 100%; aspect-ratio: 4/3; background: #000;
       border-radius: 14px; overflow: hidden; border: 2px solid #334155;
-      display: flex; align-items: center; justify-content: center;
     }
     video, img#preview { width: 100%; height: 100%; object-fit: cover; display: block; }
     
-    /* Mira central focada no código de barras do Job */
     .scan-window {
       position: absolute; top: 30%; left: 10%; right: 10%; height: 40%;
       border: 2px solid rgba(56, 189, 248, 0.85); border-radius: 10px;
-      box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.32);
+      box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.30);
       pointer-events: none;
     }
     .scan-line {
@@ -85,23 +83,6 @@
       background: rgba(15, 23, 42, 0.9); padding: 6px 10px; border-radius: 20px;
       font-size: 0.8rem; color: #38bdf8; font-weight: 600; z-index: 5;
     }
-
-    .btn-ativar-cam {
-      position: absolute; z-index: 10; background: #0284c7; color: #fff;
-      border: none; padding: 12px 20px; border-radius: 999px; font-weight: 700;
-      font-size: 0.95rem; cursor: pointer; display: none; box-shadow: 0 4px 14px rgba(0,0,0,0.5);
-    }
-
-    .cam-controls {
-      position: absolute; bottom: 10px; left: 10px; right: 10px;
-      display: flex; justify-content: center; gap: 8px; z-index: 5;
-    }
-    .cam-btn {
-      background: rgba(15, 23, 42, 0.88); color: #f8fafc; border: 1px solid #475569;
-      padding: 6px 12px; border-radius: 999px; font-size: 0.78rem; font-weight: 700;
-      cursor: pointer;
-    }
-    .cam-btn.ativo { background: #0284c7; border-color: #38bdf8; }
 
     .card {
       background: #1e293b; border-radius: 12px; padding: 14px; margin-top: 12px;
@@ -187,4 +168,440 @@
     .toast {
       position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
       background: #16a34a; color: #fff; padding: 12px 20px; border-radius: 999px;
-      font-weight: 700; box-
+      font-weight: 700; box-shadow: 0 10px 25px rgba(0,0,0,0.5); display: none; z-index: 99;
+      white-space: nowrap;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <input type="file" id="inputLogoFile" accept="image/*" style="display:none;" onchange="salvarLogoLocal(event)" />
+      <div class="brand-area" onclick="document.getElementById('inputLogoFile').click()">
+        <img
+          id="brandLogoImg"
+          src="Logo_Haytek_RGB_2.png"
+          alt="Haytek"
+          class="brand-logo"
+          onerror="tratarErroLogo(this)"
+        />
+        <div id="logoFallback" class="logo-fallback">
+          🖼️ Carregar Logo
+        </div>
+        <div class="brand-divider"></div>
+        <h1>Triagem Haytek</h1>
+      </div>
+      <div class="counter-pill" id="contadorFotos">0 fotos</div>
+    </div>
+
+    <div class="operator-bar">
+      <label for="inputOperador">👤 Operador:</label>
+      <input
+        type="text"
+        id="inputOperador"
+        placeholder="Digite seu nome..."
+        oninput="salvarOperadorLocal()"
+      />
+    </div>
+
+    <div class="camera-box">
+      <video id="video" autoplay playsinline muted></video>
+      <img id="preview" style="display:none;" alt="Prévia" />
+      <div class="scan-window" id="scanGuide">
+        <div class="scan-line"></div>
+      </div>
+      <div class="badge-status" id="statusCam">Aponte para o código de barras do JOB</div>
+    </div>
+
+    <div class="card">
+      <div class="field">
+        <label>NÚMERO DO JOB</label>
+        <div class="field-row">
+          <input type="text" inputmode="numeric" id="inputJob" placeholder="Bipe ou digite o Job..." oninput="atualizarStatus()" />
+          <button class="btn-x" onclick="limparCampo('inputJob')">X</button>
+        </div>
+      </div>
+    </div>
+
+    <button class="btn btn-foto" id="btnCapturar" onclick="capturarFoto()">
+      📸 Fotografar Armação
+    </button>
+
+    <div id="acoesPosFoto" style="display:none;">
+      <button class="btn btn-salvar" onclick="salvarNoCelular()">
+        ✅ Salvar no Celular e Próximo
+      </button>
+      <button class="btn btn-refazer" onclick="refazerFoto()">
+        🔄 Tirar Foto Novamente
+      </button>
+    </div>
+
+    <button class="btn btn-zip" id="btnExportarZip" onclick="exportarPacoteZip()" disabled>
+      📦 Baixar Pacote ZIP (Fotos + Planilha)
+    </button>
+
+    <input type="file" id="inputImportarZip" accept=".zip" style="display:none;" onchange="importarPacoteZip(event)" />
+    <button class="btn btn-importar" onclick="document.getElementById('inputImportarZip').click()">
+      📥 Importar ZIP do Computador para Consulta
+    </button>
+
+    <div class="search-section">
+      <div class="lista-header">
+        <span>BUSCAR SERVIÇO NO CELULAR</span>
+        <span id="resultadoBuscaLabel"></span>
+      </div>
+      <div class="search-box">
+        <input
+          type="text"
+          id="inputBusca"
+          class="search-input"
+          placeholder="🔍 Buscar por número do Job ou Operador..."
+          oninput="atualizarLista()"
+        />
+        <button class="btn-x" onclick="limparBusca()">X</button>
+      </div>
+
+      <div id="listaRegistros"></div>
+    </div>
+
+    <button class="btn btn-limpar-tudo" id="btnLimparTudo" onclick="limparBancoCompleto()" style="display:none;">
+      🗑️ Apagar Todas as Fotos Deste Celular
+    </button>
+  </div>
+
+  <div class="modal-foto" id="modalFoto" onclick="fecharModal()">
+    <img id="modalImg" src="" alt="Foto Ampliada" onclick="event.stopPropagation()" />
+    <div class="modal-legenda" id="modalTitulo"></div>
+    <div class="modal-sub" id="modalSub"></div>
+    <button class="btn-fechar-modal" onclick="fecharModal()">Fechar Foto</button>
+  </div>
+
+  <canvas id="canvas" style="display:none;"></canvas>
+  <div class="toast" id="toast">Salvo no celular!</div>
+
+  <script>
+    const video = document.getElementById("video");
+    const preview = document.getElementById("preview");
+    const canvas = document.getElementById("canvas");
+    const inputJob = document.getElementById("inputJob");
+    const inputOperador = document.getElementById("inputOperador");
+    const statusCam = document.getElementById("statusCam");
+    const scanGuide = document.getElementById("scanGuide");
+
+    let fotoBlob = null;
+    let db = null;
+
+    function carregarOperadorLocal() {
+      const salvo = localStorage.getItem("haytek_operador_atual");
+      if (salvo) inputOperador.value = salvo;
+    }
+
+    function salvarOperadorLocal() {
+      localStorage.setItem("haytek_operador_atual", inputOperador.value);
+    }
+
+    let tentativasLogo = 0;
+    function inicializarLogo() {
+      const logoSalva = localStorage.getItem("haytek_logo_original");
+      const img = document.getElementById("brandLogoImg");
+      if (logoSalva) {
+        img.src = logoSalva;
+        img.style.display = "block";
+        document.getElementById("logoFallback").style.display = "none";
+      }
+    }
+
+    function tratarErroLogo(img) {
+      tentativasLogo++;
+      if (tentativasLogo === 1) {
+        img.src = "Logo_Haytek_RGB.png";
+      } else {
+        img.style.display = "none";
+        document.getElementById("logoFallback").style.display = "flex";
+      }
+    }
+
+    function salvarLogoLocal(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        localStorage.setItem("haytek_logo_original", e.target.result);
+        const img = document.getElementById("brandLogoImg");
+        img.src = e.target.result;
+        img.style.display = "block";
+        document.getElementById("logoFallback").style.display = "none";
+        mostrarToast("Logo Haytek salva!");
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function iniciarBanco() {
+      return new Promise((resolve, reject) => {
+        const req = indexedDB.open("TriagemHaytekDB", 1);
+        req.onupgradeneeded = (e) => {
+          const database = e.target.result;
+          if (!database.objectStoreNames.contains("fotos")) {
+            database.createObjectStore("fotos", { keyPath: "id", autoIncrement: true });
+          }
+        };
+        req.onsuccess = (e) => {
+          db = e.target.result;
+          atualizarLista();
+          resolve();
+        };
+        req.onerror = (e) => reject(e);
+      });
+    }
+
+    function tocarBeep() {
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = ctx.createOscillator();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(1100, ctx.currentTime);
+        osc.connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + 0.08);
+      } catch (e) {}
+    }
+
+    // Lê somente números (Job)
+    function processarCodigoJob(texto) {
+      const limpo = texto.trim();
+      if (!limpo) return;
+      if (/^\d+$/.test(limpo) && inputJob.value !== limpo) {
+        inputJob.value = limpo;
+        tocarBeep();
+        atualizarStatus();
+      }
+    }
+
+    function atualizarStatus() {
+      if (inputJob.value.trim()) {
+        statusCam.textContent = `Job ${inputJob.value.trim()} lido! Fotografe a armação.`;
+        statusCam.style.color = "#4ade80";
+      } else {
+        statusCam.textContent = "Aponte para o código de barras do JOB";
+        statusCam.style.color = "#38bdf8";
+      }
+    }
+
+    // Mesma inicialização direta da câmera que funcionou perfeitamente antes
+    async function iniciarCamera() {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: "environment", width: { ideal: 1920 }, height: { ideal: 1080 } },
+          audio: false
+        });
+        video.srcObject = stream;
+
+        const codeReader = new ZXing.BrowserMultiFormatReader();
+        codeReader.decodeFromVideoElement(video, (result) => {
+          if (result && !fotoBlob) {
+            processarCodigoJob(result.getText());
+          }
+        });
+      } catch (err) {
+        statusCam.textContent = "Erro câmera: " + err.message;
+        statusCam.style.color = "#f87171";
+      }
+    }
+
+    function capturarFoto() {
+      canvas.width = video.videoWidth || 1280;
+      canvas.height = video.videoHeight || 960;
+      const ctx = canvas.getContext("2d");
+      ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+      canvas.toBlob((blob) => {
+        fotoBlob = blob;
+        preview.src = URL.createObjectURL(blob);
+        video.style.display = "none";
+        scanGuide.style.display = "none";
+        preview.style.display = "block";
+        document.getElementById("btnCapturar").style.display = "none";
+        document.getElementById("acoesPosFoto").style.display = "block";
+        statusCam.textContent = "Confira a foto e toque em Salvar.";
+      }, "image/jpeg", 0.90);
+    }
+
+    function refazerFoto() {
+      fotoBlob = null;
+      preview.style.display = "none";
+      video.style.display = "block";
+      scanGuide.style.display = "block";
+      document.getElementById("btnCapturar").style.display = "block";
+      document.getElementById("acoesPosFoto").style.display = "none";
+      atualizarStatus();
+    }
+
+    function limparCampo(id) {
+      document.getElementById(id).value = "";
+      atualizarStatus();
+    }
+
+    function limparBusca() {
+      document.getElementById("inputBusca").value = "";
+      atualizarLista();
+    }
+
+    function limparNomeArquivo(texto) {
+      return texto
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .replace(/[^a-zA-Z0-9_-]/g, "_");
+    }
+
+    function salvarNoCelular() {
+      const operador = inputOperador.value.trim();
+      const job = inputJob.value.trim();
+
+      if (!operador) {
+        alert("Preencha o nome do Operador no topo antes de salvar.");
+        inputOperador.focus();
+        return;
+      }
+
+      if (!job) {
+        alert("Leia ou digite o número do Job antes de salvar.");
+        inputJob.focus();
+        return;
+      }
+
+      const agora = new Date();
+      const pad = (n) => String(n).padStart(2, "0");
+      const dataStr = `${agora.getFullYear()}${pad(agora.getMonth() + 1)}${pad(agora.getDate())}_${pad(agora.getHours())}${pad(agora.getMinutes())}${pad(agora.getSeconds())}`;
+      const dataBr = `${pad(agora.getDate())}/${pad(agora.getMonth() + 1)}/${agora.getFullYear()} ${pad(agora.getHours())}:${pad(agora.getMinutes())}`;
+
+      const jobLimpo = limparNomeArquivo(job);
+      const operadorLimpo = limparNomeArquivo(operador).toUpperCase();
+      const nomeArquivo = `${jobLimpo}_${operadorLimpo}_${dataStr}.jpg`;
+
+      const registro = {
+        operador,
+        job,
+        dataHora: dataBr,
+        nomeArquivo,
+        origem: "Capturada aqui",
+        blob: fotoBlob
+      };
+
+      const tx = db.transaction(["fotos"], "readwrite");
+      tx.objectStore("fotos").add(registro);
+      tx.oncomplete = () => {
+        mostrarToast(`Job ${job} salvo por ${operador}!`);
+        inputJob.value = "";
+        refazerFoto();
+        atualizarLista();
+      };
+    }
+
+    function atualizarLista() {
+      const termoBusca = document.getElementById("inputBusca").value.trim().toLowerCase();
+      const tx = db.transaction(["fotos"], "readonly");
+      const req = tx.objectStore("fotos").getAll();
+
+      req.onsuccess = () => {
+        const todosItens = req.result.reverse();
+        const totalGeral = todosItens.length;
+
+        document.getElementById("contadorFotos").textContent = `${totalGeral} ${totalGeral === 1 ? "foto" : "fotos"}`;
+        document.getElementById("btnExportarZip").disabled = totalGeral === 0;
+        document.getElementById("btnLimparTudo").style.display = totalGeral > 0 ? "block" : "none";
+
+        const filtrados = termoBusca
+          ? todosItens.filter(item =>
+              (item.job && item.job.toLowerCase().includes(termoBusca)) ||
+              (item.operador && item.operador.toLowerCase().includes(termoBusca)) ||
+              (item.nomeArquivo && item.nomeArquivo.toLowerCase().includes(termoBusca))
+            )
+          : todosItens;
+
+        const labelBusca = document.getElementById("resultadoBuscaLabel");
+        labelBusca.textContent = termoBusca ? `${filtrados.length} encontrada(s)` : "";
+
+        const container = document.getElementById("listaRegistros");
+        container.innerHTML = "";
+
+        if (filtrados.length === 0 && termoBusca) {
+          container.innerHTML = `<div style="text-align:center; color:#94a3b8; padding:16px; font-size:0.9rem;">Nenhum serviço encontrado para "${termoBusca}".</div>`;
+          return;
+        }
+
+        filtrados.forEach((item) => {
+          const url = URL.createObjectURL(item.blob);
+          const div = document.createElement("div");
+          div.className = "item-registro";
+          div.onclick = () => abrirModal(url, item);
+          div.innerHTML = `
+            <img class="item-thumb" src="${url}" alt="Foto" />
+            <div class="item-info">
+              <div class="item-title">Job: ${item.job || "-"}</div>
+              <div class="item-sub">${item.dataHora} • Por: <strong>${item.operador || "Não inf."}</strong></div>
+              <span class="item-tag">${item.origem || "Local"} • Toque para ampliar</span>
+            </div>
+            <button class="btn-del-item" onclick="event.stopPropagation(); excluirItem(${item.id})">X</button>
+          `;
+          container.appendChild(div);
+        });
+      };
+    }
+
+    function abrirModal(url, item) {
+      document.getElementById("modalImg").src = url;
+      document.getElementById("modalTitulo").textContent = `Job: ${item.job || "-"}`;
+      document.getElementById("modalSub").textContent = `Registrado por: ${item.operador || "Não informado"} • ${item.dataHora}`;
+      document.getElementById("modalFoto").style.display = "flex";
+    }
+
+    function fecharModal() {
+      document.getElementById("modalFoto").style.display = "none";
+    }
+
+    function excluirItem(id) {
+      if (!confirm("Remover esta foto?")) return;
+      const tx = db.transaction(["fotos"], "readwrite");
+      tx.objectStore("fotos").delete(id);
+      tx.oncomplete = () => atualizarLista();
+    }
+
+    function limparBancoCompleto() {
+      if (!confirm("Tem certeza que deseja apagar todas as fotos armazenadas neste celular?")) return;
+      const tx = db.transaction(["fotos"], "readwrite");
+      tx.objectStore("fotos").clear();
+      tx.oncomplete = () => {
+        atualizarLista();
+        mostrarToast("Memória limpa!");
+      };
+    }
+
+    async function exportarPacoteZip() {
+      const btn = document.getElementById("btnExportarZip");
+      btn.disabled = true;
+      btn.textContent = "Gerando arquivo ZIP...";
+
+      const tx = db.transaction(["fotos"], "readonly");
+      const req = tx.objectStore("fotos").getAll();
+
+      req.onsuccess = async () => {
+        const itens = req.result;
+        const zip = new JSZip();
+        let csvLinhas = ["Data_Hora;Operador;Job;Arquivo"];
+
+        itens.forEach((item) => {
+          zip.file(item.nomeArquivo, item.blob);
+          csvLinhas.push(`${item.dataHora};${item.operador || ""};${item.job};${item.nomeArquivo}`);
+        });
+
+        zip.file("relatorio_triagem_haytek.csv", "\uFEFF" + csvLinhas.join("\n"));
+
+        const conteudoZip = await zip.generateAsync({ type: "blob" });
+        const agora = new Date();
+        const opAtual = limparNomeArquivo(inputOperador.value.trim() || "Equipe");
+        const nomeZip = `Triagem_Haytek_${opAtual}_${agora.getFullYear()}-${String(agora.getMonth()+1).padStart(2,"0")}-${String(agora.getDate()).padStart(2,"0")}.zip`;
+
+        const link = document.createElement("a");
+        link.href = URL.createObjectURL(conteudoZip);
+        link.download = nomeZip;
+        link.
