@@ -17,7 +17,7 @@
     .header {
       display: flex; justify-content: space-between; align-items: center;
       background: #ffffff; padding: 10px 14px; border-radius: 12px;
-      margin-bottom: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.25);
+      margin-bottom: 10px; box-shadow: 0 4px 12px rgba(0,0,0,0.25);
     }
     .brand-area { display: flex; align-items: center; gap: 10px; cursor: pointer; }
     .brand-logo {
@@ -45,6 +45,20 @@
       background: #f0fdf4; border: 1px solid #86efac; padding: 5px 10px;
       border-radius: 999px; font-size: 0.78rem; font-weight: 700; color: #15803d;
       white-space: nowrap;
+    }
+
+    /* Barra compacta do Operador Responsável */
+    .operator-bar {
+      display: flex; align-items: center; gap: 8px;
+      background: #1e293b; border: 1px solid #334155;
+      padding: 8px 12px; border-radius: 10px; margin-bottom: 10px;
+    }
+    .operator-bar label {
+      font-size: 0.78rem; font-weight: 700; color: #38bdf8; white-space: nowrap;
+    }
+    .operator-bar input {
+      padding: 6px 10px; font-size: 0.9rem; border-radius: 6px;
+      background: #0f172a; border: 1px solid #475569; color: #fff; font-weight: 700;
     }
 
     .camera-box {
@@ -157,7 +171,7 @@
       max-width: 100%; max-height: 75vh; border-radius: 12px; border: 2px solid #38bdf8;
     }
     .modal-legenda { margin-top: 12px; text-align: center; font-size: 1rem; font-weight: 700; color: #fff; }
-    .modal-sub { font-size: 0.82rem; color: #94a3b8; margin-top: 4px; }
+    .modal-sub { font-size: 0.82rem; color: #94a3b8; margin-top: 4px; text-align: center; }
     .btn-fechar-modal {
       margin-top: 16px; background: #ef4444; color: #fff; border: none;
       padding: 12px 28px; border-radius: 999px; font-weight: 700; font-size: 1rem; cursor: pointer;
@@ -190,6 +204,17 @@
         <h1>Triagem Haytek</h1>
       </div>
       <div class="counter-pill" id="contadorFotos">0 fotos</div>
+    </div>
+
+    <!-- Campo fixo do Operador (salvo automaticamente no aparelho) -->
+    <div class="operator-bar">
+      <label for="inputOperador">👤 Operador:</label>
+      <input
+        type="text"
+        id="inputOperador"
+        placeholder="Digite seu nome..."
+        oninput="salvarOperadorLocal()"
+      />
     </div>
 
     <div class="camera-box" onclick="focarCamera()">
@@ -257,7 +282,7 @@
           type="text"
           id="inputBusca"
           class="search-input"
-          placeholder="🔍 Digite o número do Job ou Pedido..."
+          placeholder="🔍 Buscar por Job, Pedido ou Operador..."
           oninput="atualizarLista()"
         />
         <button class="btn-x" onclick="limparBusca()">X</button>
@@ -289,6 +314,7 @@
     const cropCanvas = document.getElementById("cropCanvas");
     const inputJob = document.getElementById("inputJob");
     const inputPedido = document.getElementById("inputPedido");
+    const inputOperador = document.getElementById("inputOperador");
     const statusCam = document.getElementById("statusCam");
     const scanGuide = document.getElementById("scanGuide");
     const camControls = document.getElementById("camControls");
@@ -299,7 +325,19 @@
     let zoomAtivo = false;
     let flashAtivo = false;
 
-    // Gerenciamento da Logo: carrega do localStorage, tenta nomes alternativos ou exibe botão de seleção
+    // Salva e recupera o nome do operador no aparelho
+    function carregarOperadorLocal() {
+      const salvo = localStorage.getItem("haytek_operador_atual");
+      if (salvo) {
+        inputOperador.value = salvo;
+      }
+    }
+
+    function salvarOperadorLocal() {
+      localStorage.setItem("haytek_operador_atual", inputOperador.value);
+    }
+
+    // Gerenciamento da Logo
     let tentativasLogo = 0;
     function inicializarLogo() {
       const logoSalva = localStorage.getItem("haytek_logo_original");
@@ -566,12 +604,22 @@
     }
 
     function limparNomeArquivo(texto) {
-      return texto.replace(/[^a-zA-Z0-9_-]/g, "_");
+      return texto
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .replace(/[^a-zA-Z0-9_-]/g, "_");
     }
 
     function salvarNoCelular() {
+      const operador = inputOperador.value.trim();
       const job = inputJob.value.trim();
       const pedido = inputPedido.value.trim();
+
+      if (!operador) {
+        alert("Por favor, preencha o nome do Operador no topo antes de salvar.");
+        inputOperador.focus();
+        return;
+      }
 
       if (!job && !pedido) {
         alert("Leia ou digite ao menos o Job ou o Pedido.");
@@ -585,9 +633,11 @@
 
       const jobLimpo = limparNomeArquivo(job) || "SEM_JOB";
       const pedidoLimpo = limparNomeArquivo(pedido) || "SEM_PEDIDO";
-      const nomeArquivo = `${jobLimpo}_${pedidoLimpo}_${dataStr}.jpg`;
+      const operadorLimpo = limparNomeArquivo(operador).toUpperCase();
+      const nomeArquivo = `${jobLimpo}_${pedidoLimpo}_${operadorLimpo}_${dataStr}.jpg`;
 
       const registro = {
+        operador,
         job,
         pedido,
         dataHora: dataBr,
@@ -599,7 +649,7 @@
       const tx = db.transaction(["fotos"], "readwrite");
       tx.objectStore("fotos").add(registro);
       tx.oncomplete = () => {
-        mostrarToast(`Salvo: ${job || pedido}`);
+        mostrarToast(`Salvo por ${operador}: ${job || pedido}`);
         inputJob.value = "";
         inputPedido.value = "";
         refazerFoto();
@@ -624,6 +674,7 @@
           ? todosItens.filter(item =>
               (item.job && item.job.toLowerCase().includes(termoBusca)) ||
               (item.pedido && item.pedido.toLowerCase().includes(termoBusca)) ||
+              (item.operador && item.operador.toLowerCase().includes(termoBusca)) ||
               (item.nomeArquivo && item.nomeArquivo.toLowerCase().includes(termoBusca))
             )
           : todosItens;
@@ -648,7 +699,7 @@
             <img class="item-thumb" src="${url}" alt="Foto" />
             <div class="item-info">
               <div class="item-title">Job: ${item.job || "-"} | Ped: ${item.pedido || "-"}</div>
-              <div class="item-sub">${item.dataHora}</div>
+              <div class="item-sub">${item.dataHora} • Por: <strong>${item.operador || "Não inf."}</strong></div>
               <span class="item-tag">${item.origem || "Local"} • Toque para ampliar</span>
             </div>
             <button class="btn-del-item" onclick="event.stopPropagation(); excluirItem(${item.id})">X</button>
@@ -661,7 +712,7 @@
     function abrirModal(url, item) {
       document.getElementById("modalImg").src = url;
       document.getElementById("modalTitulo").textContent = `Job: ${item.job || "-"}  |  Pedido: ${item.pedido || "-"}`;
-      document.getElementById("modalSub").textContent = `${item.dataHora} • ${item.nomeArquivo}`;
+      document.getElementById("modalSub").textContent = `Registrado por: ${item.operador || "Não informado"} • ${item.dataHora}`;
       document.getElementById("modalFoto").style.display = "flex";
     }
 
@@ -697,18 +748,19 @@
       req.onsuccess = async () => {
         const itens = req.result;
         const zip = new JSZip();
-        let csvLinhas = ["Data_Hora;Job;Pedido;Arquivo"];
+        let csvLinhas = ["Data_Hora;Operador;Job;Pedido;Arquivo"];
 
         itens.forEach((item) => {
           zip.file(item.nomeArquivo, item.blob);
-          csvLinhas.push(`${item.dataHora};${item.job};${item.pedido};${item.nomeArquivo}`);
+          csvLinhas.push(`${item.dataHora};${item.operador || ""};${item.job};${item.pedido};${item.nomeArquivo}`);
         });
 
         zip.file("relatorio_triagem_haytek.csv", "\uFEFF" + csvLinhas.join("\n"));
 
         const conteudoZip = await zip.generateAsync({ type: "blob" });
         const agora = new Date();
-        const nomeZip = `Triagem_Haytek_${agora.getFullYear()}-${String(agora.getMonth()+1).padStart(2,"0")}-${String(agora.getDate()).padStart(2,"0")}.zip`;
+        const opAtual = limparNomeArquivo(inputOperador.value.trim() || "Equipe");
+        const nomeZip = `Triagem_Haytek_${opAtual}_${agora.getFullYear()}-${String(agora.getMonth()+1).padStart(2,"0")}-${String(agora.getDate()).padStart(2,"0")}.zip`;
 
         const link = document.createElement("a");
         link.href = URL.createObjectURL(conteudoZip);
@@ -744,8 +796,10 @@
 
           const job = partes[0] || "";
           const pedido = partes[1] || "";
+          const operador = (partes[2] && isNaN(partes[2])) ? partes[2] : "Importado";
 
           registrosParaSalvar.push({
+            operador,
             job,
             pedido,
             dataHora: "Importado do PC",
@@ -778,6 +832,7 @@
 
     window.addEventListener("load", async () => {
       inicializarLogo();
+      carregarOperadorLocal();
       await iniciarBanco();
       await iniciarCamera();
     });
