@@ -19,12 +19,24 @@
       background: #ffffff; padding: 10px 14px; border-radius: 12px;
       margin-bottom: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.25);
     }
-    .brand-area { display: flex; align-items: center; gap: 10px; }
+    .brand-area { display: flex; align-items: center; gap: 10px; cursor: pointer; }
     .brand-logo {
       height: 32px;
       width: auto;
       display: block;
       object-fit: contain;
+    }
+    .logo-fallback {
+      display: none;
+      align-items: center;
+      gap: 4px;
+      background: #f1f5f9;
+      border: 1px dashed #94a3b8;
+      color: #475569;
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 6px 10px;
+      border-radius: 8px;
     }
     .brand-divider { width: 1px; height: 22px; background: #cbd5e1; }
     .header h1 { font-size: 1rem; margin: 0; color: #0f172a; font-weight: 800; }
@@ -41,7 +53,6 @@
     }
     video, img#preview { width: 100%; height: 100%; object-fit: cover; display: block; }
     
-    /* Janela de mira central para leitura rápida */
     .scan-window {
       position: absolute; top: 32%; left: 8%; right: 8%; height: 36%;
       border: 2px solid rgba(56, 189, 248, 0.85); border-radius: 10px;
@@ -59,7 +70,6 @@
       font-size: 0.8rem; color: #38bdf8; font-weight: 600; z-index: 5;
     }
 
-    /* Controles rápidos sobre a câmera (Zoom, Foco e Lanterna) */
     .cam-controls {
       position: absolute; bottom: 10px; left: 10px; right: 10px;
       display: flex; justify-content: center; gap: 8px; z-index: 5;
@@ -164,8 +174,18 @@
 <body>
   <div class="container">
     <div class="header">
-      <div class="brand-area">
-        <img src="Logo_Haytek_RGB.png" alt="Haytek" class="brand-logo" />
+      <input type="file" id="inputLogoFile" accept="image/*" style="display:none;" onchange="salvarLogoLocal(event)" />
+      <div class="brand-area" onclick="document.getElementById('inputLogoFile').click()" title="Toque para selecionar o arquivo da logo">
+        <img
+          id="brandLogoImg"
+          src="Logo_Haytek_RGB_2.png"
+          alt="Haytek"
+          class="brand-logo"
+          onerror="tratarErroLogo(this)"
+        />
+        <div id="logoFallback" class="logo-fallback">
+          🖼️ Carregar Logo
+        </div>
         <div class="brand-divider"></div>
         <h1>Triagem Haytek</h1>
       </div>
@@ -278,7 +298,44 @@
     let videoTrack = null;
     let zoomAtivo = false;
     let flashAtivo = false;
-    let scanLoopId = null;
+
+    // Gerenciamento da Logo: carrega do localStorage, tenta nomes alternativos ou exibe botão de seleção
+    let tentativasLogo = 0;
+    function inicializarLogo() {
+      const logoSalva = localStorage.getItem("haytek_logo_original");
+      const img = document.getElementById("brandLogoImg");
+      if (logoSalva) {
+        img.src = logoSalva;
+        img.style.display = "block";
+        document.getElementById("logoFallback").style.display = "none";
+      }
+    }
+
+    function tratarErroLogo(img) {
+      tentativasLogo++;
+      if (tentativasLogo === 1) {
+        img.src = "Logo_Haytek_RGB.png";
+      } else {
+        img.style.display = "none";
+        document.getElementById("logoFallback").style.display = "flex";
+      }
+    }
+
+    function salvarLogoLocal(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        const dataUrl = e.target.result;
+        localStorage.setItem("haytek_logo_original", dataUrl);
+        const img = document.getElementById("brandLogoImg");
+        img.src = dataUrl;
+        img.style.display = "block";
+        document.getElementById("logoFallback").style.display = "none";
+        mostrarToast("Logo Haytek salva!");
+      };
+      reader.readAsDataURL(file);
+    }
 
     function iniciarBanco() {
       return new Promise((resolve, reject) => {
@@ -360,13 +417,11 @@
         video.srcObject = stream;
         videoTrack = stream.getVideoTracks()[0];
 
-        // Verifica suporte a Zoom e Lanterna no aparelho
         const caps = videoTrack.getCapabilities ? videoTrack.getCapabilities() : {};
         if (caps.torch) {
           document.getElementById("btnFlash").style.display = "inline-block";
         }
         if (caps.zoom) {
-          // Já inicia com 1.5x de zoom para ler código de barras mais longe sem reflexo
           const zoomInicial = Math.min(1.5, caps.zoom.max);
           await videoTrack.applyConstraints({ advanced: [{ zoom: zoomInicial }] });
           zoomAtivo = true;
@@ -413,7 +468,6 @@
       } catch (e) {}
     }
 
-    // Scanner ultra-rápido: usa BarcodeDetector nativo (hardware) + recorte central + Code 128
     async function iniciarScannerOtimizado() {
       const temNativo = "BarcodeDetector" in window;
       let detectorNativo = null;
@@ -428,7 +482,6 @@
           detectorNativo = new BarcodeDetector();
         }
       } else {
-        // Fallback restrito apenas a Code 128 e Code 39 (muito mais leve)
         const hints = new Map();
         hints.set(ZXing.DecodeHintType.POSSIBLE_FORMATS, [
           ZXing.BarcodeFormat.CODE_128,
@@ -442,7 +495,6 @@
 
       async function processarQuadro() {
         if (!fotoBlob && video.readyState >= 2 && video.videoWidth > 0) {
-          // Recorta apenas a faixa central (mira azul) para leitura instantânea
           const vw = video.videoWidth;
           const vh = video.videoHeight;
           const sx = Math.floor(vw * 0.05);
@@ -465,11 +517,9 @@
               const res = await zxingReader.decodeFromImageUrl(imgDataUrl);
               if (res) classificarCodigo(res.getText());
             }
-          } catch (e) {
-            // Nenhum código neste quadro, segue para o próximo
-          }
+          } catch (e) {}
         }
-        scanLoopId = setTimeout(processarQuadro, 140);
+        setTimeout(processarQuadro, 140);
       }
 
       processarQuadro();
@@ -727,6 +777,7 @@
     }
 
     window.addEventListener("load", async () => {
+      inicializarLogo();
       await iniciarBanco();
       await iniciarCamera();
     });
