@@ -64,6 +64,7 @@
     .camera-box {
       position: relative; width: 100%; aspect-ratio: 4/3; background: #000;
       border-radius: 14px; overflow: hidden; border: 2px solid #334155;
+      display: flex; align-items: center; justify-content: center;
     }
     video, img#preview { width: 100%; height: 100%; object-fit: cover; display: block; }
     
@@ -82,6 +83,12 @@
       position: absolute; top: 10px; left: 10px; right: 10px; text-align: center;
       background: rgba(15, 23, 42, 0.9); padding: 6px 10px; border-radius: 20px;
       font-size: 0.8rem; color: #38bdf8; font-weight: 600; z-index: 5;
+    }
+
+    .btn-ativar-cam {
+      position: absolute; z-index: 10; background: #0284c7; color: #fff;
+      border: none; padding: 12px 20px; border-radius: 999px; font-weight: 700;
+      font-size: 0.95rem; cursor: pointer; display: none; box-shadow: 0 4px 14px rgba(0,0,0,0.5);
     }
 
     .cam-controls {
@@ -224,6 +231,9 @@
         <div class="scan-line"></div>
       </div>
       <div class="badge-status" id="statusCam">Alinhe o código de barras na caixa azul</div>
+      <button class="btn-ativar-cam" id="btnAtivarCam" onclick="event.stopPropagation(); iniciarCamera();">
+        📷 Ativar Câmera
+      </button>
 
       <div class="cam-controls" id="camControls" onclick="event.stopPropagation()">
         <button class="cam-btn" id="btnZoom" onclick="alternarZoom()">🔍 Zoom 1.5x</button>
@@ -309,12 +319,14 @@
     const statusCam = document.getElementById("statusCam");
     const scanGuide = document.getElementById("scanGuide");
     const camControls = document.getElementById("camControls");
+    const btnAtivarCam = document.getElementById("btnAtivarCam");
 
     let fotoBlob = null;
     let db = null;
     let videoTrack = null;
     let zoomAtivo = false;
     let flashAtivo = false;
+    let scannerRodando = false;
 
     // Salva e recupera o nome do operador no aparelho
     function carregarOperadorLocal() {
@@ -422,35 +434,47 @@
 
     async function iniciarCamera() {
       try {
+        btnAtivarCam.style.display = "none";
+        if (video.srcObject) {
+          video.srcObject.getTracks().forEach(t => t.stop());
+        }
+
         const stream = await navigator.mediaDevices.getUserMedia({
           video: {
-            facingMode: "environment",
+            facingMode: { ideal: "environment" },
             width: { ideal: 1920 },
-            height: { ideal: 1080 },
-            focusMode: { ideal: "continuous" }
+            height: { ideal: 1080 }
           },
           audio: false
         });
         video.srcObject = stream;
         videoTrack = stream.getVideoTracks()[0];
 
-        const caps = videoTrack.getCapabilities ? videoTrack.getCapabilities() : {};
-        if (caps.torch) {
-          document.getElementById("btnFlash").style.display = "inline-block";
-        }
-        if (caps.zoom) {
-          const zoomInicial = Math.min(1.5, caps.zoom.max);
-          await videoTrack.applyConstraints({ advanced: [{ zoom: zoomInicial }] });
-          zoomAtivo = true;
-          document.getElementById("btnZoom").classList.add("ativo");
-          document.getElementById("btnZoom").textContent = "🔍 Zoom 1.0x";
-        }
+        try {
+          const caps = videoTrack.getCapabilities ? videoTrack.getCapabilities() : {};
+          if (caps.torch) {
+            document.getElementById("btnFlash").style.display = "inline-block";
+          }
+          if (caps.zoom) {
+            const zoomInicial = Math.min(1.5, caps.zoom.max);
+            await videoTrack.applyConstraints({ advanced: [{ zoom: zoomInicial }] });
+            zoomAtivo = true;
+            document.getElementById("btnZoom").classList.add("ativo");
+            document.getElementById("btnZoom").textContent = "🔍 Zoom 1.0x";
+          }
+        } catch (e) {}
 
         await video.play();
-        iniciarScannerOtimizado();
+        atualizarStatus();
+
+        if (!scannerRodando) {
+          scannerRodando = true;
+          iniciarScannerOtimizado();
+        }
       } catch (err) {
         statusCam.textContent = "Erro na câmera: " + err.message;
         statusCam.style.color = "#f87171";
+        btnAtivarCam.style.display = "block";
       }
     }
 
