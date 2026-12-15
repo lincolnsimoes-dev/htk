@@ -67,14 +67,15 @@
     }
     video, img#preview { width: 100%; height: 100%; object-fit: cover; display: block; }
     
+    /* Janela ampla para caber o código de barras largo do Pedido sem cortar as pontas */
     .scan-window {
-      position: absolute; top: 32%; left: 8%; right: 8%; height: 36%;
+      position: absolute; top: 24%; left: 2%; right: 2%; height: 52%;
       border: 2px solid rgba(56, 189, 248, 0.85); border-radius: 10px;
-      box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.35);
+      box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.30);
       pointer-events: none;
     }
     .scan-line {
-      position: absolute; top: 50%; left: 4%; right: 4%; height: 2px;
+      position: absolute; top: 50%; left: 2%; right: 2%; height: 2px;
       background: #ef4444; box-shadow: 0 0 8px #ef4444;
     }
 
@@ -206,7 +207,6 @@
       <div class="counter-pill" id="contadorFotos">0 fotos</div>
     </div>
 
-    <!-- Campo fixo do Operador (salvo automaticamente no aparelho) -->
     <div class="operator-bar">
       <label for="inputOperador">👤 Operador:</label>
       <input
@@ -223,10 +223,10 @@
       <div class="scan-window" id="scanGuide">
         <div class="scan-line"></div>
       </div>
-      <div class="badge-status" id="statusCam">Alinhe o código de barras na caixa azul</div>
+      <div class="badge-status" id="statusCam">Enquadre os códigos de barras na caixa azul</div>
 
       <div class="cam-controls" id="camControls" onclick="event.stopPropagation()">
-        <button class="cam-btn" id="btnZoom" onclick="alternarZoom()">🔍 Zoom 1.5x</button>
+        <button class="cam-btn" id="btnZoom" onclick="alternarZoom()" style="display:none;">🔍 Zoom 1.4x</button>
         <button class="cam-btn" id="btnFlash" onclick="alternarFlash()" style="display:none;">🔦 Luz</button>
         <button class="cam-btn" onclick="focarCamera()">🎯 Focar</button>
       </div>
@@ -325,7 +325,6 @@
     let zoomAtivo = false;
     let flashAtivo = false;
 
-    // Salva e recupera o nome do operador no aparelho
     function carregarOperadorLocal() {
       const salvo = localStorage.getItem("haytek_operador_atual");
       if (salvo) {
@@ -337,7 +336,6 @@
       localStorage.setItem("haytek_operador_atual", inputOperador.value);
     }
 
-    // Gerenciamento da Logo
     let tentativasLogo = 0;
     function inicializarLogo() {
       const logoSalva = localStorage.getItem("haytek_logo_original");
@@ -430,13 +428,13 @@
         statusCam.textContent = "Job e Pedido lidos! Fotografe a armação.";
         statusCam.style.color = "#4ade80";
       } else if (inputJob.value) {
-        statusCam.textContent = "Job OK! Agora alinhe o código do Pedido.";
+        statusCam.textContent = "Job OK! Enquadre o código largo do Pedido.";
         statusCam.style.color = "#facc15";
       } else if (inputPedido.value) {
-        statusCam.textContent = "Pedido OK! Agora alinhe o código do Job.";
+        statusCam.textContent = "Pedido OK! Enquadre o código do Job.";
         statusCam.style.color = "#facc15";
       } else {
-        statusCam.textContent = "Alinhe o código de barras na caixa azul";
+        statusCam.textContent = "Enquadre os códigos de barras na caixa azul";
         statusCam.style.color = "#38bdf8";
       }
     }
@@ -459,12 +457,9 @@
         if (caps.torch) {
           document.getElementById("btnFlash").style.display = "inline-block";
         }
+        // Inicia em 1.0x (sem zoom forçado) para o código largo do Pedido caber inteiro na tela
         if (caps.zoom) {
-          const zoomInicial = Math.min(1.5, caps.zoom.max);
-          await videoTrack.applyConstraints({ advanced: [{ zoom: zoomInicial }] });
-          zoomAtivo = true;
-          document.getElementById("btnZoom").classList.add("ativo");
-          document.getElementById("btnZoom").textContent = "🔍 Zoom 1.0x";
+          document.getElementById("btnZoom").style.display = "inline-block";
         }
 
         await video.play();
@@ -481,11 +476,11 @@
       if (!caps.zoom) return;
 
       zoomAtivo = !zoomAtivo;
-      const alvo = zoomAtivo ? Math.min(1.8, caps.zoom.max) : caps.zoom.min;
+      const alvo = zoomAtivo ? Math.min(1.4, caps.zoom.max) : caps.zoom.min;
       await videoTrack.applyConstraints({ advanced: [{ zoom: alvo }] });
       const btn = document.getElementById("btnZoom");
       btn.classList.toggle("ativo", zoomAtivo);
-      btn.textContent = zoomAtivo ? "🔍 Zoom 1.0x" : "🔍 Zoom 1.8x";
+      btn.textContent = zoomAtivo ? "🔍 Zoom 1.0x" : "🔍 Zoom 1.4x";
     }
 
     async function alternarFlash() {
@@ -533,12 +528,13 @@
 
       async function processarQuadro() {
         if (!fotoBlob && video.readyState >= 2 && video.videoWidth > 0) {
+          // Usa 98% da largura para não cortar nenhuma ponta do código largo do Pedido
           const vw = video.videoWidth;
           const vh = video.videoHeight;
-          const sx = Math.floor(vw * 0.05);
-          const sy = Math.floor(vh * 0.28);
-          const sw = Math.floor(vw * 0.90);
-          const sh = Math.floor(vh * 0.44);
+          const sx = Math.floor(vw * 0.01);
+          const sy = Math.floor(vh * 0.22);
+          const sw = Math.floor(vw * 0.98);
+          const sh = Math.floor(vh * 0.56);
 
           cropCanvas.width = sw;
           cropCanvas.height = sh;
@@ -551,13 +547,13 @@
                 codigos.forEach(c => classificarCodigo(c.rawValue));
               }
             } else if (zxingReader) {
-              const imgDataUrl = cropCanvas.toDataURL("image/jpeg", 0.85);
+              const imgDataUrl = cropCanvas.toDataURL("image/jpeg", 0.90);
               const res = await zxingReader.decodeFromImageUrl(imgDataUrl);
               if (res) classificarCodigo(res.getText());
             }
           } catch (e) {}
         }
-        setTimeout(processarQuadro, 140);
+        setTimeout(processarQuadro, 130);
       }
 
       processarQuadro();
