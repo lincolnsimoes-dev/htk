@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Triagem Haytek</title>
-  <!-- Leitor de Código de Barras -->
+  <!-- Leitor de Código de Barras (Fallback) -->
   <script src="https://unpkg.com/@zxing/library@0.21.3/umd/index.min.js"></script>
   <!-- Gerador e Leitor de Arquivo ZIP -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
@@ -40,16 +40,36 @@
       border-radius: 14px; overflow: hidden; border: 2px solid #334155;
     }
     video, img#preview { width: 100%; height: 100%; object-fit: cover; display: block; }
-    .scan-guide {
-      position: absolute; top: 50%; left: 10%; right: 10%; height: 2px;
-      background: rgba(239, 68, 68, 0.85); box-shadow: 0 0 8px #ef4444;
+    
+    /* Janela de mira central para leitura rápida */
+    .scan-window {
+      position: absolute; top: 32%; left: 8%; right: 8%; height: 36%;
+      border: 2px solid rgba(56, 189, 248, 0.85); border-radius: 10px;
+      box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.35);
       pointer-events: none;
     }
+    .scan-line {
+      position: absolute; top: 50%; left: 4%; right: 4%; height: 2px;
+      background: #ef4444; box-shadow: 0 0 8px #ef4444;
+    }
+
     .badge-status {
       position: absolute; top: 10px; left: 10px; right: 10px; text-align: center;
-      background: rgba(15, 23, 42, 0.88); padding: 6px 10px; border-radius: 20px;
-      font-size: 0.8rem; color: #38bdf8; font-weight: 600;
+      background: rgba(15, 23, 42, 0.9); padding: 6px 10px; border-radius: 20px;
+      font-size: 0.8rem; color: #38bdf8; font-weight: 600; z-index: 5;
     }
+
+    /* Controles rápidos sobre a câmera (Zoom, Foco e Lanterna) */
+    .cam-controls {
+      position: absolute; bottom: 10px; left: 10px; right: 10px;
+      display: flex; justify-content: center; gap: 8px; z-index: 5;
+    }
+    .cam-btn {
+      background: rgba(15, 23, 42, 0.88); color: #f8fafc; border: 1px solid #475569;
+      padding: 6px 12px; border-radius: 999px; font-size: 0.78rem; font-weight: 700;
+      cursor: pointer;
+    }
+    .cam-btn.ativo { background: #0284c7; border-color: #38bdf8; }
 
     .card {
       background: #1e293b; border-radius: 12px; padding: 14px; margin-top: 12px;
@@ -87,7 +107,6 @@
       padding: 0 12px; border-radius: 8px; font-weight: 700; cursor: pointer;
     }
 
-    /* Área de Busca */
     .search-section {
       margin-top: 20px; padding-top: 16px; border-top: 1px solid #334155;
     }
@@ -95,12 +114,8 @@
       display: flex; justify-content: space-between; align-items: center;
       margin: 0 0 8px; font-size: 0.85rem; color: #94a3b8; font-weight: 700;
     }
-    .search-box {
-      display: flex; gap: 8px; margin-bottom: 12px;
-    }
-    .search-input {
-      background: #1e293b; border: 1px solid #38bdf8; font-size: 0.95rem;
-    }
+    .search-box { display: flex; gap: 8px; margin-bottom: 12px; }
+    .search-input { background: #1e293b; border: 1px solid #38bdf8; font-size: 0.95rem; }
 
     .item-registro {
       display: flex; align-items: center; gap: 10px; background: #1e293b;
@@ -123,7 +138,6 @@
       border-radius: 8px; font-weight: 700; cursor: pointer;
     }
 
-    /* Modal de Foto Ampliada */
     .modal-foto {
       position: fixed; inset: 0; background: rgba(0, 0, 0, 0.92);
       display: none; flex-direction: column; justify-content: center; align-items: center;
@@ -132,9 +146,7 @@
     .modal-foto img {
       max-width: 100%; max-height: 75vh; border-radius: 12px; border: 2px solid #38bdf8;
     }
-    .modal-legenda {
-      margin-top: 12px; text-align: center; font-size: 1rem; font-weight: 700; color: #fff;
-    }
+    .modal-legenda { margin-top: 12px; text-align: center; font-size: 1rem; font-weight: 700; color: #fff; }
     .modal-sub { font-size: 0.82rem; color: #94a3b8; margin-top: 4px; }
     .btn-fechar-modal {
       margin-top: 16px; background: #ef4444; color: #fff; border: none;
@@ -160,11 +172,19 @@
       <div class="counter-pill" id="contadorFotos">0 fotos</div>
     </div>
 
-    <div class="camera-box">
+    <div class="camera-box" onclick="focarCamera()">
       <video id="video" autoplay playsinline muted></video>
       <img id="preview" style="display:none;" alt="Prévia" />
-      <div class="scan-guide" id="scanGuide"></div>
-      <div class="badge-status" id="statusCam">Aponte para o código de barras...</div>
+      <div class="scan-window" id="scanGuide">
+        <div class="scan-line"></div>
+      </div>
+      <div class="badge-status" id="statusCam">Alinhe o código de barras na caixa azul</div>
+
+      <div class="cam-controls" id="camControls" onclick="event.stopPropagation()">
+        <button class="cam-btn" id="btnZoom" onclick="alternarZoom()">🔍 Zoom 1.5x</button>
+        <button class="cam-btn" id="btnFlash" onclick="alternarFlash()" style="display:none;">🔦 Luz</button>
+        <button class="cam-btn" onclick="focarCamera()">🎯 Focar</button>
+      </div>
     </div>
 
     <div class="card">
@@ -207,7 +227,6 @@
       📥 Importar ZIP do Computador para Consulta
     </button>
 
-    <!-- Seção de Busca e Consulta -->
     <div class="search-section">
       <div class="lista-header">
         <span>BUSCAR SERVIÇO NO CELULAR</span>
@@ -232,7 +251,6 @@
     </button>
   </div>
 
-  <!-- Modal para ampliar foto ao clicar -->
   <div class="modal-foto" id="modalFoto" onclick="fecharModal()">
     <img id="modalImg" src="" alt="Foto Ampliada" onclick="event.stopPropagation()" />
     <div class="modal-legenda" id="modalTitulo"></div>
@@ -241,19 +259,26 @@
   </div>
 
   <canvas id="canvas" style="display:none;"></canvas>
+  <canvas id="cropCanvas" style="display:none;"></canvas>
   <div class="toast" id="toast">Salvo no celular!</div>
 
   <script>
     const video = document.getElementById("video");
     const preview = document.getElementById("preview");
     const canvas = document.getElementById("canvas");
+    const cropCanvas = document.getElementById("cropCanvas");
     const inputJob = document.getElementById("inputJob");
     const inputPedido = document.getElementById("inputPedido");
     const statusCam = document.getElementById("statusCam");
     const scanGuide = document.getElementById("scanGuide");
+    const camControls = document.getElementById("camControls");
 
     let fotoBlob = null;
     let db = null;
+    let videoTrack = null;
+    let zoomAtivo = false;
+    let flashAtivo = false;
+    let scanLoopId = null;
 
     function iniciarBanco() {
       return new Promise((resolve, reject) => {
@@ -278,7 +303,7 @@
         const ctx = new (window.AudioContext || window.webkitAudioContext)();
         const osc = ctx.createOscillator();
         osc.type = "sine";
-        osc.frequency.setValueAtTime(1050, ctx.currentTime);
+        osc.frequency.setValueAtTime(1100, ctx.currentTime);
         osc.connect(ctx.destination);
         osc.start();
         osc.stop(ctx.currentTime + 0.08);
@@ -310,13 +335,13 @@
         statusCam.textContent = "Job e Pedido lidos! Fotografe a armação.";
         statusCam.style.color = "#4ade80";
       } else if (inputJob.value) {
-        statusCam.textContent = "Job OK! Aponte no código do Pedido.";
+        statusCam.textContent = "Job OK! Agora alinhe o código do Pedido.";
         statusCam.style.color = "#facc15";
       } else if (inputPedido.value) {
-        statusCam.textContent = "Pedido OK! Aponte no código do Job.";
+        statusCam.textContent = "Pedido OK! Agora alinhe o código do Job.";
         statusCam.style.color = "#facc15";
       } else {
-        statusCam.textContent = "Aponte para o código de barras...";
+        statusCam.textContent = "Alinhe o código de barras na caixa azul";
         statusCam.style.color = "#38bdf8";
       }
     }
@@ -324,21 +349,130 @@
     async function iniciarCamera() {
       try {
         const stream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: "environment", width: { ideal: 1920 }, height: { ideal: 1080 } },
+          video: {
+            facingMode: "environment",
+            width: { ideal: 1920 },
+            height: { ideal: 1080 },
+            focusMode: { ideal: "continuous" }
+          },
           audio: false
         });
         video.srcObject = stream;
+        videoTrack = stream.getVideoTracks()[0];
 
-        const codeReader = new ZXing.BrowserMultiFormatReader();
-        codeReader.decodeFromVideoElement(video, (result) => {
-          if (result && !fotoBlob) {
-            classificarCodigo(result.getText());
-          }
-        });
+        // Verifica suporte a Zoom e Lanterna no aparelho
+        const caps = videoTrack.getCapabilities ? videoTrack.getCapabilities() : {};
+        if (caps.torch) {
+          document.getElementById("btnFlash").style.display = "inline-block";
+        }
+        if (caps.zoom) {
+          // Já inicia com 1.5x de zoom para ler código de barras mais longe sem reflexo
+          const zoomInicial = Math.min(1.5, caps.zoom.max);
+          await videoTrack.applyConstraints({ advanced: [{ zoom: zoomInicial }] });
+          zoomAtivo = true;
+          document.getElementById("btnZoom").classList.add("ativo");
+          document.getElementById("btnZoom").textContent = "🔍 Zoom 1.0x";
+        }
+
+        await video.play();
+        iniciarScannerOtimizado();
       } catch (err) {
-        statusCam.textContent = "Erro na câmera (verifique se abriu em HTTPS).";
+        statusCam.textContent = "Erro na câmera: " + err.message;
         statusCam.style.color = "#f87171";
       }
+    }
+
+    async function alternarZoom() {
+      if (!videoTrack || !videoTrack.getCapabilities) return;
+      const caps = videoTrack.getCapabilities();
+      if (!caps.zoom) return;
+
+      zoomAtivo = !zoomAtivo;
+      const alvo = zoomAtivo ? Math.min(1.8, caps.zoom.max) : caps.zoom.min;
+      await videoTrack.applyConstraints({ advanced: [{ zoom: alvo }] });
+      const btn = document.getElementById("btnZoom");
+      btn.classList.toggle("ativo", zoomAtivo);
+      btn.textContent = zoomAtivo ? "🔍 Zoom 1.0x" : "🔍 Zoom 1.8x";
+    }
+
+    async function alternarFlash() {
+      if (!videoTrack || !videoTrack.getCapabilities) return;
+      const caps = videoTrack.getCapabilities();
+      if (!caps.torch) return;
+
+      flashAtivo = !flashAtivo;
+      await videoTrack.applyConstraints({ advanced: [{ torch: flashAtivo }] });
+      document.getElementById("btnFlash").classList.toggle("ativo", flashAtivo);
+    }
+
+    async function focarCamera() {
+      if (!videoTrack || !videoTrack.applyConstraints) return;
+      try {
+        await videoTrack.applyConstraints({ advanced: [{ focusMode: "continuous" }] });
+        mostrarToast("Foco ajustado");
+      } catch (e) {}
+    }
+
+    // Scanner ultra-rápido: usa BarcodeDetector nativo (hardware) + recorte central + Code 128
+    async function iniciarScannerOtimizado() {
+      const temNativo = "BarcodeDetector" in window;
+      let detectorNativo = null;
+      let zxingReader = null;
+
+      if (temNativo) {
+        try {
+          detectorNativo = new BarcodeDetector({
+            formats: ["code_128", "code_39", "ean_13", "itf"]
+          });
+        } catch (e) {
+          detectorNativo = new BarcodeDetector();
+        }
+      } else {
+        // Fallback restrito apenas a Code 128 e Code 39 (muito mais leve)
+        const hints = new Map();
+        hints.set(ZXing.DecodeHintType.POSSIBLE_FORMATS, [
+          ZXing.BarcodeFormat.CODE_128,
+          ZXing.BarcodeFormat.CODE_39
+        ]);
+        hints.set(ZXing.DecodeHintType.TRY_HARDER, true);
+        zxingReader = new ZXing.BrowserMultiFormatReader(hints);
+      }
+
+      const cropCtx = cropCanvas.getContext("2d", { willReadFrequently: true });
+
+      async function processarQuadro() {
+        if (!fotoBlob && video.readyState >= 2 && video.videoWidth > 0) {
+          // Recorta apenas a faixa central (mira azul) para leitura instantânea
+          const vw = video.videoWidth;
+          const vh = video.videoHeight;
+          const sx = Math.floor(vw * 0.05);
+          const sy = Math.floor(vh * 0.28);
+          const sw = Math.floor(vw * 0.90);
+          const sh = Math.floor(vh * 0.44);
+
+          cropCanvas.width = sw;
+          cropCanvas.height = sh;
+          cropCtx.drawImage(video, sx, sy, sw, sh, 0, 0, sw, sh);
+
+          try {
+            if (detectorNativo) {
+              const codigos = await detectorNativo.detect(cropCanvas);
+              if (codigos && codigos.length > 0) {
+                codigos.forEach(c => classificarCodigo(c.rawValue));
+              }
+            } else if (zxingReader) {
+              const imgDataUrl = cropCanvas.toDataURL("image/jpeg", 0.85);
+              const res = await zxingReader.decodeFromImageUrl(imgDataUrl);
+              if (res) classificarCodigo(res.getText());
+            }
+          } catch (e) {
+            // Nenhum código neste quadro, segue para o próximo
+          }
+        }
+        scanLoopId = setTimeout(processarQuadro, 140);
+      }
+
+      processarQuadro();
     }
 
     function capturarFoto() {
@@ -352,6 +486,7 @@
         preview.src = URL.createObjectURL(blob);
         video.style.display = "none";
         scanGuide.style.display = "none";
+        camControls.style.display = "none";
         preview.style.display = "block";
         document.getElementById("btnCapturar").style.display = "none";
         document.getElementById("acoesPosFoto").style.display = "block";
@@ -364,6 +499,7 @@
       preview.style.display = "none";
       video.style.display = "block";
       scanGuide.style.display = "block";
+      camControls.style.display = "flex";
       document.getElementById("btnCapturar").style.display = "block";
       document.getElementById("acoesPosFoto").style.display = "none";
       atualizarStatus();
@@ -535,7 +671,6 @@
       };
     }
 
-    // Importa um ZIP gerado pelo PC ou outro celular para consulta rápida
     async function importarPacoteZip(event) {
       const arquivo = event.target.files[0];
       if (!arquivo) return;
