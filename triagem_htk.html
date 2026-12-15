@@ -64,6 +64,7 @@
     .camera-box {
       position: relative; width: 100%; aspect-ratio: 4/3; background: #000;
       border-radius: 14px; overflow: hidden; border: 2px solid #334155;
+      display: flex; align-items: center; justify-content: center;
     }
     video, img#preview { width: 100%; height: 100%; object-fit: cover; display: block; }
     
@@ -83,6 +84,12 @@
       position: absolute; top: 10px; left: 10px; right: 10px; text-align: center;
       background: rgba(15, 23, 42, 0.9); padding: 6px 10px; border-radius: 20px;
       font-size: 0.8rem; color: #38bdf8; font-weight: 600; z-index: 5;
+    }
+
+    .btn-ativar-cam {
+      position: absolute; z-index: 10; background: #0284c7; color: #fff;
+      border: none; padding: 12px 20px; border-radius: 999px; font-weight: 700;
+      font-size: 0.95rem; cursor: pointer; display: none; box-shadow: 0 4px 14px rgba(0,0,0,0.5);
     }
 
     .cam-controls {
@@ -180,131 +187,4 @@
     .toast {
       position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
       background: #16a34a; color: #fff; padding: 12px 20px; border-radius: 999px;
-      font-weight: 700; box-shadow: 0 10px 25px rgba(0,0,0,0.5); display: none; z-index: 99;
-      white-space: nowrap;
-    }
-  </style>
-</head>
-<body>
-  <div class="container">
-    <div class="header">
-      <input type="file" id="inputLogoFile" accept="image/*" style="display:none;" onchange="salvarLogoLocal(event)" />
-      <div class="brand-area" onclick="document.getElementById('inputLogoFile').click()" title="Toque para selecionar o arquivo da logo">
-        <img
-          id="brandLogoImg"
-          src="Logo_Haytek_RGB_2.png"
-          alt="Haytek"
-          class="brand-logo"
-          onerror="tratarErroLogo(this)"
-        />
-        <div id="logoFallback" class="logo-fallback">
-          🖼️ Carregar Logo
-        </div>
-        <div class="brand-divider"></div>
-        <h1>Triagem Haytek</h1>
-      </div>
-      <div class="counter-pill" id="contadorFotos">0 fotos</div>
-    </div>
-
-    <div class="operator-bar">
-      <label for="inputOperador">👤 Operador:</label>
-      <input
-        type="text"
-        id="inputOperador"
-        placeholder="Digite seu nome..."
-        oninput="salvarOperadorLocal()"
-      />
-    </div>
-
-    <div class="camera-box" onclick="focarCamera()">
-      <video id="video" autoplay playsinline muted></video>
-      <img id="preview" style="display:none;" alt="Prévia" />
-      <div class="scan-window" id="scanGuide">
-        <div class="scan-line"></div>
-      </div>
-      <div class="badge-status" id="statusCam">Aponte para o código de barras do JOB</div>
-
-      <div class="cam-controls" id="camControls" onclick="event.stopPropagation()">
-        <button class="cam-btn" id="btnZoom" onclick="alternarZoom()" style="display:none;">🔍 Zoom 1.4x</button>
-        <button class="cam-btn" id="btnFlash" onclick="alternarFlash()" style="display:none;">🔦 Luz</button>
-        <button class="cam-btn" onclick="focarCamera()">🎯 Focar</button>
-      </div>
-    </div>
-
-    <div class="card">
-      <div class="field">
-        <label>NÚMERO DO JOB</label>
-        <div class="field-row">
-          <input type="text" inputmode="numeric" id="inputJob" placeholder="Bipe ou digite o Job..." oninput="atualizarStatus()" />
-          <button class="btn-x" onclick="limparCampo('inputJob')">X</button>
-        </div>
-      </div>
-    </div>
-
-    <button class="btn btn-foto" id="btnCapturar" onclick="capturarFoto()">
-      📸 Fotografar Armação
-    </button>
-
-    <div id="acoesPosFoto" style="display:none;">
-      <button class="btn btn-salvar" onclick="salvarNoCelular()">
-        ✅ Salvar no Celular e Próximo
-      </button>
-      <button class="btn btn-refazer" onclick="refazerFoto()">
-        🔄 Tirar Foto Novamente
-      </button>
-    </div>
-
-    <button class="btn btn-zip" id="btnExportarZip" onclick="exportarPacoteZip()" disabled>
-      📦 Baixar Pacote ZIP (Fotos + Planilha)
-    </button>
-
-    <input type="file" id="inputImportarZip" accept=".zip" style="display:none;" onchange="importarPacoteZip(event)" />
-    <button class="btn btn-importar" onclick="document.getElementById('inputImportarZip').click()">
-      📥 Importar ZIP do Computador para Consulta
-    </button>
-
-    <div class="search-section">
-      <div class="lista-header">
-        <span>BUSCAR SERVIÇO NO CELULAR</span>
-        <span id="resultadoBuscaLabel"></span>
-      </div>
-      <div class="search-box">
-        <input
-          type="text"
-          id="inputBusca"
-          class="search-input"
-          placeholder="🔍 Buscar por número do Job ou Operador..."
-          oninput="atualizarLista()"
-        />
-        <button class="btn-x" onclick="limparBusca()">X</button>
-      </div>
-
-      <div id="listaRegistros"></div>
-    </div>
-
-    <button class="btn btn-limpar-tudo" id="btnLimparTudo" onclick="limparBancoCompleto()" style="display:none;">
-      🗑️ Apagar Todas as Fotos Deste Celular
-    </button>
-  </div>
-
-  <div class="modal-foto" id="modalFoto" onclick="fecharModal()">
-    <img id="modalImg" src="" alt="Foto Ampliada" onclick="event.stopPropagation()" />
-    <div class="modal-legenda" id="modalTitulo"></div>
-    <div class="modal-sub" id="modalSub"></div>
-    <button class="btn-fechar-modal" onclick="fecharModal()">Fechar Foto</button>
-  </div>
-
-  <canvas id="canvas" style="display:none;"></canvas>
-  <canvas id="cropCanvas" style="display:none;"></canvas>
-  <div class="toast" id="toast">Salvo no celular!</div>
-
-  <script>
-    const video = document.getElementById("video");
-    const preview = document.getElementById("preview");
-    const canvas = document.getElementById("canvas");
-    const cropCanvas = document.getElementById("cropCanvas");
-    const inputJob = document.getElementById("inputJob");
-    const inputOperador = document.getElementById("inputOperador");
-    const statusCam = document.getElementById("statusCam");
-    const scanGuide = document.getElementById("scanGuide");
-    const camControls = document.
+      font-weight: 700; box-
