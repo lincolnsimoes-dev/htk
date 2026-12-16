@@ -1,0 +1,577 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Painel de Acompanhamento • Triagem Haytek</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+  <style>
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { margin: 0; background: #0f172a; color: #f8fafc; padding: 20px; }
+    .container { max-width: 1280px; margin: 0 auto; }
+
+    /* Cabeçalho branco preservando 100% da logo original */
+    .header {
+      display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px;
+      background: #ffffff; padding: 14px 22px; border-radius: 14px;
+      margin-bottom: 18px; box-shadow: 0 4px 16px rgba(0,0,0,0.3);
+    }
+    .brand-area { display: flex; align-items: center; gap: 14px; cursor: pointer; }
+    .brand-logo { height: 38px; width: auto; display: block; object-fit: contain; }
+    .logo-fallback {
+      display: none; align-items: center; gap: 6px; background: #f1f5f9;
+      border: 1px dashed #94a3b8; color: #475569; font-size: 0.8rem; font-weight: 700;
+      padding: 8px 12px; border-radius: 8px;
+    }
+    .brand-divider { width: 1px; height: 28px; background: #cbd5e1; }
+    .header-titles h1 { font-size: 1.25rem; margin: 0; color: #0f172a; font-weight: 800; }
+    .header-titles p { font-size: 0.82rem; margin: 2px 0 0; color: #64748b; font-weight: 600; }
+
+    .header-stats { display: flex; align-items: center; gap: 12px; }
+    .stat-box {
+      background: #f8fafc; border: 1px solid #e2e8f0; padding: 8px 16px;
+      border-radius: 10px; text-align: right;
+    }
+    .stat-num { font-size: 1.2rem; font-weight: 800; color: #0284c7; display: block; }
+    .stat-label { font-size: 0.72rem; color: #64748b; font-weight: 700; text-transform: uppercase; }
+
+    /* Zona de Importação (Arrastar e Soltar) */
+    .drop-zone {
+      background: #1e293b; border: 2px dashed #38bdf8; border-radius: 14px;
+      padding: 24px; text-align: center; cursor: pointer; transition: 0.2s;
+      margin-bottom: 18px;
+    }
+    .drop-zone:hover, .drop-zone.dragover {
+      background: #1e3a5f; border-color: #7dd3fc;
+    }
+    .drop-zone h2 { margin: 0 0 6px; font-size: 1.05rem; color: #f8fafc; }
+    .drop-zone p { margin: 0; font-size: 0.85rem; color: #94a3b8; }
+
+    /* Barra de Ferramentas e Filtros */
+    .toolbar {
+      display: grid; grid-template-columns: 2fr 1fr 1fr auto; gap: 12px;
+      background: #1e293b; padding: 14px; border-radius: 12px;
+      border: 1px solid #334155; margin-bottom: 18px; align-items: center;
+    }
+    @media (max-width: 820px) {
+      .toolbar { grid-template-columns: 1fr; }
+    }
+    input, select {
+      width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid #475569;
+      background: #0f172a; color: #fff; font-size: 0.92rem; font-weight: 600;
+    }
+    input:focus, select:focus { outline: none; border-color: #38bdf8; }
+
+    .toolbar-actions { display: flex; gap: 8px; }
+    .btn {
+      padding: 10px 14px; border: none; border-radius: 8px; font-size: 0.88rem;
+      font-weight: 700; cursor: pointer; transition: 0.15s; white-space: nowrap;
+    }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-csv { background: #16a34a; color: #fff; }
+    .btn-clear { background: transparent; border: 1px solid #ef4444; color: #f87171; }
+
+    /* Grade de Fotos */
+    .grid-fotos {
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+      gap: 16px;
+    }
+    .card-foto {
+      background: #1e293b; border-radius: 12px; overflow: hidden;
+      border: 1px solid #334155; transition: 0.15s; display: flex; flex-direction: column;
+    }
+    .card-foto:hover { border-color: #38bdf8; transform: translateY(-2px); }
+    .card-img-wrap {
+      position: relative; width: 100%; aspect-ratio: 4/3; background: #000; cursor: pointer;
+    }
+    .card-img-wrap img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .card-job-badge {
+      position: absolute; top: 8px; left: 8px; background: rgba(15, 23, 42, 0.9);
+      color: #38bdf8; padding: 4px 10px; border-radius: 6px; font-weight: 800; font-size: 0.9rem;
+      border: 1px solid rgba(56, 189, 248, 0.4);
+    }
+    .card-body { padding: 12px; flex: 1; display: flex; flex-direction: column; justify-content: space-between; }
+    .card-meta { font-size: 0.82rem; color: #cbd5e1; line-height: 1.45; }
+    .card-meta strong { color: #fff; }
+    .card-footer {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-top: 10px; padding-top: 8px; border-top: 1px solid #334155;
+    }
+    .btn-mini {
+      background: #334155; color: #f8fafc; border: none; padding: 5px 10px;
+      border-radius: 6px; font-size: 0.75rem; font-weight: 700; cursor: pointer;
+    }
+    .btn-mini:hover { background: #0284c7; }
+    .btn-mini-del { background: transparent; color: #f87171; border: none; cursor: pointer; font-weight: 700; }
+
+    .empty-state {
+      text-align: center; padding: 50px 20px; color: #64748b;
+      background: #1e293b; border-radius: 12px; border: 1px solid #334155;
+    }
+
+    /* Modal de Inspeção em Alta Resolução */
+    .modal {
+      position: fixed; inset: 0; background: rgba(0, 0, 0, 0.92);
+      display: none; flex-direction: column; justify-content: center; align-items: center;
+      padding: 20px; z-index: 300;
+    }
+    .modal-img-container {
+      max-width: 92vw; max-height: 76vh; overflow: auto; border-radius: 12px;
+      border: 2px solid #38bdf8; background: #000;
+    }
+    .modal-img-container img {
+      display: block; max-width: 100%; max-height: 75vh; transition: 0.2s; cursor: zoom-in;
+    }
+    .modal-img-container img.zoomed {
+      max-width: none; max-height: none; width: 160%; cursor: zoom-out;
+    }
+    .modal-info { margin-top: 14px; text-align: center; }
+    .modal-info h3 { margin: 0; font-size: 1.2rem; color: #38bdf8; }
+    .modal-info p { margin: 4px 0 0; font-size: 0.88rem; color: #cbd5e1; }
+    .modal-btns { display: flex; gap: 10px; margin-top: 14px; }
+    .btn-modal {
+      padding: 10px 20px; border-radius: 999px; border: none; font-weight: 700;
+      cursor: pointer; font-size: 0.9rem;
+    }
+
+    .toast {
+      position: fixed; bottom: 24px; right: 24px; background: #16a34a; color: #fff;
+      padding: 12px 22px; border-radius: 10px; font-weight: 700;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.4); display: none; z-index: 400;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <!-- Cabeçalho -->
+    <div class="header">
+      <input type="file" id="inputLogoFile" accept="image/*" style="display:none;" onchange="salvarLogoLocal(event)" />
+      <div class="brand-area" onclick="document.getElementById('inputLogoFile').click()" title="Clique para carregar a logo">
+        <img
+          id="brandLogoImg"
+          src="Logo_Haytek_RGB_2.png"
+          alt="Haytek"
+          class="brand-logo"
+          onerror="tratarErroLogo(this)"
+        />
+        <div id="logoFallback" class="logo-fallback">🖼️ Carregar Logo</div>
+        <div class="brand-divider"></div>
+        <div class="header-titles">
+          <h1>Painel de Acompanhamento • Triagem Haytek</h1>
+          <p>Central de Conferência e Consulta de Armações</p>
+        </div>
+      </div>
+
+      <div class="header-stats">
+        <div class="stat-box">
+          <span class="stat-num" id="statTotal">0</span>
+          <span class="stat-label">Armações</span>
+        </div>
+        <div class="stat-box">
+          <span class="stat-num" id="statOperadores">0</span>
+          <span class="stat-label">Operadores</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Área de Importação de ZIPs -->
+    <input type="file" id="inputZipFiles" accept=".zip" multiple style="display:none;" onchange="processarArquivosZip(event.target.files)" />
+    <div
+      class="drop-zone"
+      id="dropZone"
+      onclick="document.getElementById('inputZipFiles').click()"
+      ondragover="event.preventDefault(); this.classList.add('dragover');"
+      ondragleave="this.classList.remove('dragover');"
+      ondrop="handleDrop(event)"
+    >
+      <h2>📦 Clique aqui ou arraste os arquivos .ZIP da Triagem</h2>
+      <p>Você pode importar vários pacotes ZIP de diferentes celulares ao mesmo tempo</p>
+    </div>
+
+    <!-- Barra de Filtros -->
+    <div class="toolbar">
+      <input
+        type="text"
+        id="filtroBusca"
+        placeholder="🔍 Buscar pelo número do Job (ex: 2639070)..."
+        oninput="renderizarGrade()"
+      />
+
+      <select id="filtroOperador" onchange="renderizarGrade()">
+        <option value="">👤 Todos os Operadores</option>
+      </select>
+
+      <select id="filtroData" onchange="renderizarGrade()">
+        <option value="">📅 Todas as Datas</option>
+      </select>
+
+      <div class="toolbar-actions">
+        <button class="btn btn-csv" id="btnExportarCsv" onclick="exportarRelatorioGeral()" disabled>
+          📊 Exportar Planilha
+        </button>
+        <button class="btn btn-clear" id="btnLimparPainel" onclick="limparBaseDesktop()" disabled>
+          🗑️ Limpar Tudo
+        </button>
+      </div>
+    </div>
+
+    <!-- Grade de Armações -->
+    <div id="areaResultados"></div>
+  </div>
+
+  <!-- Modal de Foto Ampliada -->
+  <div class="modal" id="modalFoto" onclick="fecharModal()">
+    <div class="modal-img-container" onclick="event.stopPropagation()">
+      <img id="modalImg" src="" alt="Armação" onclick="this.classList.toggle('zoomed')" title="Clique na foto para dar Zoom" />
+    </div>
+    <div class="modal-info" onclick="event.stopPropagation()">
+      <h3 id="modalTitulo"></h3>
+      <p id="modalSub"></p>
+    </div>
+    <div class="modal-btns" onclick="event.stopPropagation()">
+      <button class="btn-modal" style="background:#0284c7; color:#fff;" onclick="document.getElementById('modalImg').classList.toggle('zoomed')">
+        🔍 Alternar Zoom
+      </button>
+      <button class="btn-modal" style="background:#16a34a; color:#fff;" id="btnBaixarFotoModal">
+        ⬇️ Baixar Foto
+      </button>
+      <button class="btn-modal" style="background:#ef4444; color:#fff;" onclick="fecharModal()">
+        Fechar
+      </button>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    let db = null;
+    let registrosCache = [];
+
+    // Gerenciamento da Logo
+    let tentativasLogo = 0;
+    function inicializarLogo() {
+      const logoSalva = localStorage.getItem("haytek_logo_original");
+      const img = document.getElementById("brandLogoImg");
+      if (logoSalva) {
+        img.src = logoSalva;
+        img.style.display = "block";
+        document.getElementById("logoFallback").style.display = "none";
+      }
+    }
+
+    function tratarErroLogo(img) {
+      tentativasLogo++;
+      if (tentativasLogo === 1) {
+        img.src = "Logo_Haytek_RGB.png";
+      } else {
+        img.style.display = "none";
+        document.getElementById("logoFallback").style.display = "flex";
+      }
+    }
+
+    function salvarLogoLocal(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        localStorage.setItem("haytek_logo_original", e.target.result);
+        const img = document.getElementById("brandLogoImg");
+        img.src = e.target.result;
+        img.style.display = "block";
+        document.getElementById("logoFallback").style.display = "none";
+        mostrarToast("Logo Haytek salva no painel!");
+      };
+      reader.readAsDataURL(file);
+    }
+
+    // Banco Local do Computador (IndexedDB separado do app mobile)
+    function iniciarBanco() {
+      return new Promise((resolve, reject) => {
+        const req = indexedDB.open("PainelDesktopHaytekDB", 1);
+        req.onupgradeneeded = (e) => {
+          const database = e.target.result;
+          if (!database.objectStoreNames.contains("registros")) {
+            database.createObjectStore("registros", { keyPath: "nomeArquivo" });
+          }
+        };
+        req.onsuccess = (e) => {
+          db = e.target.result;
+          carregarDados();
+          resolve();
+        };
+        req.onerror = (e) => reject(e);
+      });
+    }
+
+    function handleDrop(event) {
+      event.preventDefault();
+      document.getElementById("dropZone").classList.remove("dragover");
+      if (event.dataTransfer.files.length > 0) {
+        processarArquivosZip(event.dataTransfer.files);
+      }
+    }
+
+    async function processarArquivosZip(fileList) {
+      const arquivos = Array.from(fileList).filter(f => f.name.toLowerCase().endsWith(".zip"));
+      if (arquivos.length === 0) {
+        alert("Selecione arquivos no formato .ZIP gerados pela Triagem.");
+        return;
+      }
+
+      mostrarToast(`Processando ${arquivos.length} pacote(s) ZIP...`);
+      let totalImportados = 0;
+
+      for (const arquivoZip of arquivos) {
+        try {
+          const zip = await JSZip.loadAsync(arquivoZip);
+
+          // 1. Tenta ler o CSV interno para obter metadados exatos (Data/Hora e Operador com acentos)
+          const mapaCsv = {};
+          const arquivoCsv = Object.values(zip.files).find(f => !f.dir && f.name.toLowerCase().endsWith(".csv"));
+          if (arquivoCsv) {
+            const textoCsv = await arquivoCsv.async("text");
+            const linhas = textoCsv.replace(/^\uFEFF/, "").split(/\r?\n/);
+            for (let i = 1; i < linhas.length; i++) {
+              const cols = linhas[i].split(";");
+              if (cols.length >= 4) {
+                const [dataHora, operador, job, nomeArq] = cols;
+                mapaCsv[nomeArq.trim()] = {
+                  dataHora: dataHora.trim(),
+                  operador: operador.trim(),
+                  job: job.trim()
+                };
+              }
+            }
+          }
+
+          // 2. Extrai todas as imagens do ZIP
+          const imagens = Object.values(zip.files).filter(f => !f.dir && /\.(jpg|jpeg|png)$/i.test(f.name));
+          const novosRegistros = [];
+
+          for (const imgEntry of imagens) {
+            const blob = await imgEntry.async("blob");
+            const nomeBase = imgEntry.name.split("/").pop();
+            const meta = mapaCsv[nomeBase];
+
+            let job = "";
+            let operador = "";
+            let dataHora = "";
+
+            if (meta) {
+              job = meta.job;
+              operador = meta.operador;
+              dataHora = meta.dataHora;
+            } else {
+              // Fallback pelo padrão do nome do arquivo: JOB_OPERADOR_YYYYMMDD_HHMMSS.jpg
+              const semExt = nomeBase.replace(/\.[^/.]+$/, "");
+              const partes = semExt.split("_");
+              job = partes[0] || "";
+              operador = (partes[1] && isNaN(partes[1])) ? partes[1] : "Não informado";
+              if (partes[2] && partes[2].length === 8) {
+                const d = partes[2];
+                dataHora = `${d.slice(6,8)}/${d.slice(4,6)}/${d.slice(0,4)}`;
+              } else {
+                dataHora = new Date().toLocaleDateString("pt-BR");
+              }
+            }
+
+            const dataApenas = dataHora.split(" ")[0] || "";
+
+            novosRegistros.push({
+              nomeArquivo: nomeBase,
+              job,
+              operador: operador || "Não informado",
+              dataHora,
+              dataApenas,
+              pacoteOrigem: arquivoZip.name,
+              blob
+            });
+          }
+
+          await salvarLoteNoBanco(novosRegistros);
+          totalImportados += novosRegistros.length;
+        } catch (err) {
+          alert(`Erro ao ler ${arquivoZip.name}: ${err.message}`);
+        }
+      }
+
+      document.getElementById("inputZipFiles").value = "";
+      carregarDados();
+      mostrarToast(`✅ ${totalImportados} foto(s) importada(s) com sucesso!`);
+    }
+
+    function salvarLoteNoBanco(lista) {
+      return new Promise((resolve) => {
+        const tx = db.transaction(["registros"], "readwrite");
+        const store = tx.objectStore("registros");
+        lista.forEach(item => store.put(item)); // put evita duplicar se importar o mesmo ZIP 2x
+        tx.oncomplete = () => resolve();
+      });
+    }
+
+    function carregarDados() {
+      const tx = db.transaction(["registros"], "readonly");
+      const req = tx.objectStore("registros").getAll();
+      req.onsuccess = () => {
+        registrosCache = req.result.reverse();
+        atualizarFiltrosEEstatisticas();
+        renderizarGrade();
+      };
+    }
+
+    function atualizarFiltrosEEstatisticas() {
+      const total = registrosCache.length;
+      const operadoresUnicos = [...new Set(registrosCache.map(r => r.operador).filter(Boolean))].sort();
+      const datasUnicas = [...new Set(registrosCache.map(r => r.dataApenas).filter(Boolean))].sort().reverse();
+
+      document.getElementById("statTotal").textContent = total;
+      document.getElementById("statOperadores").textContent = operadoresUnicos.length;
+      document.getElementById("btnExportarCsv").disabled = total === 0;
+      document.getElementById("btnLimparPainel").disabled = total === 0;
+
+      const selOp = document.getElementById("filtroOperador");
+      const opAtual = selOp.value;
+      selOp.innerHTML = `<option value="">👤 Todos os Operadores (${operadoresUnicos.length})</option>`;
+      operadoresUnicos.forEach(op => {
+        selOp.innerHTML += `<option value="${op}">${op}</option>`;
+      });
+      selOp.value = opAtual;
+
+      const selData = document.getElementById("filtroData");
+      const dataAtual = selData.value;
+      selData.innerHTML = `<option value="">📅 Todas as Datas (${datasUnicas.length})</option>`;
+      datasUnicas.forEach(dt => {
+        selData.innerHTML += `<option value="${dt}">${dt}</option>`;
+      });
+      selData.value = dataAtual;
+    }
+
+    function renderizarGrade() {
+      const busca = document.getElementById("filtroBusca").value.trim().toLowerCase();
+      const opFiltro = document.getElementById("filtroOperador").value;
+      const dataFiltro = document.getElementById("filtroData").value;
+
+      const filtrados = registrosCache.filter(item => {
+        const matchBusca = !busca ||
+          (item.job && item.job.toLowerCase().includes(busca)) ||
+          (item.operador && item.operador.toLowerCase().includes(busca)) ||
+          (item.nomeArquivo && item.nomeArquivo.toLowerCase().includes(busca));
+        const matchOp = !opFiltro || item.operador === opFiltro;
+        const matchData = !dataFiltro || item.dataApenas === dataFiltro;
+        return matchBusca && matchOp && matchData;
+      });
+
+      const container = document.getElementById("areaResultados");
+
+      if (filtrados.length === 0) {
+        container.innerHTML = `
+          <div class="empty-state">
+            <h3>Nenhuma armação encontrada</h3>
+            <p>${registrosCache.length === 0 ? "Importe um arquivo .ZIP da triagem acima para começar." : "Tente limpar os filtros de busca."}</p>
+          </div>
+        `;
+        return;
+      }
+
+      const grid = document.createElement("div");
+      grid.className = "grid-fotos";
+
+      filtrados.forEach(item => {
+        const url = URL.createObjectURL(item.blob);
+        const card = document.createElement("div");
+        card.className = "card-foto";
+        card.innerHTML = `
+          <div class="card-img-wrap" onclick="abrirModal('${url}', '${item.job}', '${item.operador}', '${item.dataHora}', '${item.nomeArquivo}')">
+            <img src="${url}" alt="Job ${item.job}" loading="lazy" />
+            <span class="card-job-badge">JOB: ${item.job || "-"}</span>
+          </div>
+          <div class="card-body">
+            <div class="card-meta">
+              <div>👤 Operador: <strong>${item.operador}</strong></div>
+              <div>🕒 Registro: ${item.dataHora}</div>
+            </div>
+            <div class="card-footer">
+              <button class="btn-mini" onclick="abrirModal('${url}', '${item.job}', '${item.operador}', '${item.dataHora}', '${item.nomeArquivo}')">
+                🔍 Ampliar
+              </button>
+              <button class="btn-mini-del" onclick="excluirRegistro('${item.nomeArquivo}')" title="Excluir registro">
+                🗑️
+              </button>
+            </div>
+          </div>
+        `;
+        grid.appendChild(card);
+      });
+
+      container.innerHTML = "";
+      container.appendChild(grid);
+    }
+
+    function abrirModal(url, job, operador, dataHora, nomeArquivo) {
+      const img = document.getElementById("modalImg");
+      img.classList.remove("zoomed");
+      img.src = url;
+      document.getElementById("modalTitulo").textContent = `JOB: ${job}`;
+      document.getElementById("modalSub").textContent = `Operador: ${operador} • Data/Hora: ${dataHora} • Arquivo: ${nomeArquivo}`;
+      
+      const btnBaixar = document.getElementById("btnBaixarFotoModal");
+      btnBaixar.onclick = () => {
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = nomeArquivo;
+        a.click();
+      };
+
+      document.getElementById("modalFoto").style.display = "flex";
+    }
+
+    function fecharModal() {
+      document.getElementById("modalFoto").style.display = "none";
+    }
+
+    function excluirRegistro(nomeArquivo) {
+      if (!confirm("Remover esta foto do painel do computador?")) return;
+      const tx = db.transaction(["registros"], "readwrite");
+      tx.objectStore("registros").delete(nomeArquivo);
+      tx.oncomplete = () => carregarDados();
+    }
+
+    function limparBaseDesktop() {
+      if (!confirm("Tem certeza que deseja limpar todas as fotos importadas deste painel?")) return;
+      const tx = db.transaction(["registros"], "readwrite");
+      tx.objectStore("registros").clear();
+      tx.oncomplete = () => {
+        carregarDados();
+        mostrarToast("Painel limpo!");
+      };
+    }
+
+    function exportarRelatorioGeral() {
+      if (registrosCache.length === 0) return;
+      let linhas = ["Data_Hora;Operador;Job;Arquivo;Pacote_Origem"];
+      registrosCache.forEach(item => {
+        linhas.push(`${item.dataHora};${item.operador};${item.job};${item.nomeArquivo};${item.pacoteOrigem || ""}`);
+      });
+
+      const blob = new Blob(["\uFEFF" + linhas.join("\n")], { type: "text/csv;charset=utf-8;" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      const hoje = new Date().toISOString().slice(0, 10);
+      a.download = `Relatorio_Geral_Triagem_Haytek_${hoje}.csv`;
+      a.click();
+    }
+
+    function mostrarToast(msg) {
+      const t = document.getElementById("toast");
+      t.textContent = msg;
+      t.style.display = "block";
+      setTimeout(() => { t.style.display = "none"; }, 3000);
+    }
+
+    window.addEventListener("load", () => {
+      inicializarLogo();
+      iniciarBanco();
+    });
+  </script>
+</body>
+</html>
