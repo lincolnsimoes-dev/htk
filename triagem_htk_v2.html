@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Triagem Haytek</title>
-  <!-- Leitor de Código de Barras (Fallback) -->
+  <!-- Leitor de Código de Barras -->
   <script src="https://unpkg.com/@zxing/library@0.21.3/umd/index.min.js"></script>
   <!-- Gerador e Leitor de Arquivo ZIP -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
@@ -69,7 +69,7 @@
     video, img#preview { width: 100%; height: 100%; object-fit: cover; display: block; }
     
     .scan-window {
-      position: absolute; top: 32%; left: 8%; right: 8%; height: 36%;
+      position: absolute; top: 30%; left: 8%; right: 8%; height: 40%;
       border: 2px solid rgba(56, 189, 248, 0.85); border-radius: 10px;
       box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.35);
       pointer-events: none;
@@ -246,7 +246,7 @@
       <div class="field" style="margin-bottom: 0;">
         <label>JOB (Código numérico)</label>
         <div class="field-row">
-          <input type="text" id="inputJob" placeholder="Bipe ou digite o Job..." oninput="atualizarStatus()" />
+          <input type="text" inputmode="numeric" id="inputJob" placeholder="Bipe ou digite o Job..." oninput="atualizarStatus()" />
           <button class="btn-x" onclick="limparCampo('inputJob')">X</button>
         </div>
       </div>
@@ -328,7 +328,6 @@
     let flashAtivo = false;
     let scannerRodando = false;
 
-    // Salva e recupera o nome do operador no aparelho
     function carregarOperadorLocal() {
       const salvo = localStorage.getItem("haytek_operador_atual");
       if (salvo) {
@@ -340,7 +339,6 @@
       localStorage.setItem("haytek_operador_atual", inputOperador.value);
     }
 
-    // Gerenciamento da Logo
     let tentativasLogo = 0;
     function inicializarLogo() {
       const logoSalva = localStorage.getItem("haytek_logo_original");
@@ -411,9 +409,10 @@
     function classificarCodigo(texto) {
       const limpo = texto.trim();
       if (!limpo) return;
-      const ehSoNumero = /^\d+$/.test(limpo);
+      // Aceita somente números (Job) com pelo menos 4 dígitos para evitar falsos positivos
+      const ehJobValido = /^\d{4,}$/.test(limpo);
 
-      if (ehSoNumero) {
+      if (ehJobValido) {
         if (inputJob.value !== limpo) {
           inputJob.value = limpo;
           tocarBeep();
@@ -455,12 +454,8 @@
           if (caps.torch) {
             document.getElementById("btnFlash").style.display = "inline-block";
           }
-          if (caps.zoom) {
-            const zoomInicial = Math.min(1.5, caps.zoom.max);
-            await videoTrack.applyConstraints({ advanced: [{ zoom: zoomInicial }] });
-            zoomAtivo = true;
-            document.getElementById("btnZoom").classList.add("ativo");
-            document.getElementById("btnZoom").textContent = "🔍 Zoom 1.0x";
+          if (!caps.zoom) {
+            document.getElementById("btnZoom").style.display = "none";
           }
         } catch (e) {}
 
@@ -469,7 +464,7 @@
 
         if (!scannerRodando) {
           scannerRodando = true;
-          iniciarScannerOtimizado();
+          iniciarScannerHibrido();
         }
       } catch (err) {
         statusCam.textContent = "Erro na câmera: " + err.message;
@@ -484,11 +479,11 @@
       if (!caps.zoom) return;
 
       zoomAtivo = !zoomAtivo;
-      const alvo = zoomAtivo ? Math.min(1.8, caps.zoom.max) : caps.zoom.min;
+      const alvo = zoomAtivo ? Math.min(1.5, caps.zoom.max) : caps.zoom.min;
       await videoTrack.applyConstraints({ advanced: [{ zoom: alvo }] });
       const btn = document.getElementById("btnZoom");
       btn.classList.toggle("ativo", zoomAtivo);
-      btn.textContent = zoomAtivo ? "🔍 Zoom 1.0x" : "🔍 Zoom 1.8x";
+      btn.textContent = zoomAtivo ? "🔍 Zoom 1.0x" : "🔍 Zoom 1.5x";
     }
 
     async function alternarFlash() {
@@ -509,39 +504,47 @@
       } catch (e) {}
     }
 
-    async function iniciarScannerOtimizado() {
-      const temNativo = "BarcodeDetector" in window;
+    // Motor híbrido corrigido: usa BarcodeDetector nativo OU ZXing (com construtor válido)
+    async function iniciarScannerHibrido() {
       let detectorNativo = null;
-      let zxingReader = null;
-
-      if (temNativo) {
+      if ("BarcodeDetector" in window) {
         try {
-          detectorNativo = new BarcodeDetector({
-            formats: ["code_128", "code_39", "ean_13", "itf"]
-          });
+          const suportados = await BarcodeDetector.getSupportedFormats();
+          if (suportados && suportados.length > 0) {
+            detectorNativo = new BarcodeDetector({
+              formats: suportados.filter(f => ["code_128", "code_39", "ean_13", "itf", "codabar"].includes(f))
+            });
+          }
         } catch (e) {
-          detectorNativo = new BarcodeDetector();
+          detectorNativo = null;
         }
-      } else {
+      }
+
+      // Instancia ZXing corretamente (passando 150ms no construtor e configurando hints depois)
+      let zxingReader = null;
+      if (!detectorNativo && typeof ZXing !== "undefined") {
+        zxingReader = new ZXing.BrowserMultiFormatReader(150);
         const hints = new Map();
         hints.set(ZXing.DecodeHintType.POSSIBLE_FORMATS, [
           ZXing.BarcodeFormat.CODE_128,
-          ZXing.BarcodeFormat.CODE_39
+          ZXing.BarcodeFormat.CODE_39,
+          ZXing.BarcodeFormat.ITF,
+          ZXing.BarcodeFormat.EAN_13
         ]);
         hints.set(ZXing.DecodeHintType.TRY_HARDER, true);
-        zxingReader = new ZXing.BrowserMultiFormatReader(hints);
+        zxingReader.hints = hints;
       }
 
       const cropCtx = cropCanvas.getContext("2d", { willReadFrequently: true });
 
-      async function processarQuadro() {
+      async function lerQuadro() {
         if (!fotoBlob && video.readyState >= 2 && video.videoWidth > 0) {
           const vw = video.videoWidth;
           const vh = video.videoHeight;
           const sx = Math.floor(vw * 0.05);
-          const sy = Math.floor(vh * 0.28);
+          const sy = Math.floor(vh * 0.25);
           const sw = Math.floor(vw * 0.90);
-          const sh = Math.floor(vh * 0.44);
+          const sh = Math.floor(vh * 0.50);
 
           cropCanvas.width = sw;
           cropCanvas.height = sh;
@@ -554,16 +557,17 @@
                 codigos.forEach(c => classificarCodigo(c.rawValue));
               }
             } else if (zxingReader) {
-              const imgDataUrl = cropCanvas.toDataURL("image/jpeg", 0.85);
-              const res = await zxingReader.decodeFromImageUrl(imgDataUrl);
+              const res = zxingReader.decodeFromCanvas(cropCanvas);
               if (res) classificarCodigo(res.getText());
             }
-          } catch (e) {}
+          } catch (e) {
+            // Sem código visível neste frame
+          }
         }
-        setTimeout(processarQuadro, 140);
+        setTimeout(lerQuadro, 150);
       }
 
-      processarQuadro();
+      lerQuadro();
     }
 
     function capturarFoto() {
